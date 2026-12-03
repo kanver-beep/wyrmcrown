@@ -387,32 +387,34 @@ function selDragon(d) {
   }
   if (wild) h += srow('Lair', `${d.lair >= 0 ? (d.known[S.player] ? provLink(d.lair) : '<i class="dim">unknown</i>') : '—'} <span class="dim">·</span> ${d.wild === 'raider' ? '<span class="bad">Raider</span>' : 'Reclusive'}`);
   h += '</div>';
+  const sep = '<span class="ibsep"></span>';
   if (own && canCommand(d, S.player)) {
     const P = S.provinces[d.prov]; const atw = atWar(S.player, P.controller) && !M.provs[d.prov].waste;
     const grounded = d.state !== 'flying' && d.state !== 'returning';
-    h += '<div class="btnrow">';
+    const enemy = atw ? '' : '<div class=bad>Only over an enemy province.</div>';
+    h += '<div class="btnrow ibrow">';
     if (grounded) {
-      h += `<button class="btn sm danger" data-act="dScorch:${d.id}" ${atw ? '' : 'disabled'} data-tip="<h4>Scorch ${esc(P.name)}</h4>Burn the province below: devastation, lost development and manpower. Wards wound the dragon. Breeds Dread.${atw ? '' : '<div class=bad>Only an enemy province.</div>'}">Scorch</button>`;
-      h += `<button class="btn sm" data-act="dSiege:${d.id}" ${atw ? '' : 'disabled'} data-tip="<h4>Assault the walls</h4>Attack the fortifications below. Fast against unwarded walls; ward-spires wound the dragon.">Assault walls</button>`;
-      for (const a of S.armies.filter(x => x.owner === S.player && x.prov === d.prov && x.battle < 0 && x.id !== d.army)) h += `<button class="btn sm" data-act="dAttach:${d.id}:${a.id}" data-tip="Fly with this army and fight in its battles.">Join ${esc(a.name)}</button>`;
+      h += ibtn(`dScorch:${d.id}`, 'fire', `<h4>Scorch ${esc(P.name)}</h4>Burn the province below: devastation, lost development and manpower. Wards wound the dragon. Breeds Dread.${enemy}`, !atw, 'danger');
+      h += ibtn(`dSiege:${d.id}`, 'walls', `<h4>Assault the walls</h4>Attack the fortifications below. Fast against unwarded walls; ward-spires wound the dragon.${enemy}`, !atw);
+      for (const a of S.armies.filter(x => x.owner === S.player && x.prov === d.prov && x.battle < 0 && x.id !== d.army)) h += ibtn(`dAttach:${d.id}:${a.id}`, 'inf', `<h4>Join ${esc(a.name)}</h4>Fly with this army and fight in its battles.`, false, '', '+');
     }
-    h += `<button class="btn sm" data-act="dHome:${d.id}">To eyrie</button></div>`;
-    h += `<div class="btnrow"><span class="blabel">Train</span>${d.training ? `<button class="btn sm" data-act="dTrain:${d.id}:off" data-tip="${esc(trainTip(null))}">Stop</button>` : `<button class="btn sm" data-act="dTrain:${d.id}:light" data-tip="${esc(trainTip('light'))}">Light</button><button class="btn sm" data-act="dTrain:${d.id}:hard" data-tip="${esc(trainTip('hard'))}">Hard</button>`}</div>`;
-    const prey = S.dragons.filter(w => w.owner === WILD && w.state !== 'dead' && w.known[S.player] && w.lair >= 0).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y)).slice(0, 3);
-    if (prey.length) h += `<div class="btnrow"><span class="blabel">Hunt</span>${prey.map(w => `<button class="btn sm" data-act="dHunt:${d.id}:${w.id}" data-tip="<h4>Hunt ${esc(w.name)}</h4>Fly to its lair and fight it, dragon against dragon. Might ${Math.round(dragonMight(w))}, health ${Math.round(w.hp)}/${dragonMaxHp(w)}.">${esc(w.name)}</button>`).join('')}</div>`;
+    h += ibtn(`dHome:${d.id}`, 'eyrie', '<h4>Return to the eyrie</h4>Fly back and rest.', d.state === 'eyrie' || d.state === 'returning');
+    // training: the active mode is lit; clicking it again stops
+    const tb = trainBlock(d);
+    h += sep + [['light', 'sword'], ['hard', 'war']].map(([k, ic]) => d.training === k
+      ? ibtn(`dTrain:${d.id}:off`, ic, `${trainTip(k)}<div class=good>Training now. Click to stop.</div>`, false, 'on')
+      : ibtn(`dTrain:${d.id}:${k}`, ic, `${trainTip(k)}${tb && d.state === 'eyrie' ? `<div class=bad>${esc(tb)}</div>` : ''}`, !!tb && d.state === 'eyrie')).join('');
+    const prey = S.dragons.filter(w => w.owner === WILD && w.state !== 'dead' && w.known[S.player] && w.lair >= 0).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y)).slice(0, 2);
+    if (prey.length) h += sep + prey.map(w => ibtn(`dHunt:${d.id}:${w.id}`, 'skull', `<h4>Hunt ${esc(w.name)}</h4>Fly to its lair and fight it, dragon against dragon. Might ${Math.round(dragonMight(w))}, health ${Math.round(w.hp)}/${dragonMaxHp(w)}.`, false, 'danger', esc(w.name[0]))).join('');
+    h += '</div>';
   }
   if (own && d.rider < 0) {
-    h += '<div class="btnrow">';
-    if (dragonClass(d) === 'hatchling') h += `<span class="small dim">Too young to bond or fight until age 15.</span>`;
-    else {
-      h += `<button class="btn sm primary" data-act="bondModal:${d.id}" ${canBond(S.player, d) ? '' : 'disabled'} data-tip="${esc(kindlingTip(d))}">Rite of Kindling…</button>`;
-      h += `<button class="btn sm danger" data-act="unleash:${d.id}" ${canUnleash(S.player, d) ? '' : 'disabled'} data-tip="Release the dragon, unridden, against an enemy province. It may not come back.">Unleash…</button>`;
-    }
-    h += '</div>';
+    if (dragonClass(d) === 'hatchling') h += '<div class="small dim" style="margin-top:6px">Too young to bond or fight until age 15.</div>';
+    else h += '<div class="btnrow ibrow">' + ibtn(`bondModal:${d.id}`, 'heart', kindlingTip(d), !canBond(S.player, d), 'primary') + ibtn(`unleash:${d.id}`, 'dread', '<h4>Unleash</h4>Release the dragon, unridden, against an enemy province. It may not come back.', !canUnleash(S.player, d), 'danger') + '</div>';
   }
   if (wild && d.known[S.player]) {
     const busy = (S.expeditions || []).find(e => e.dragon === d.id && e.rid === S.player);
-    h += `<div class="btnrow"><button class="btn sm primary" data-act="tameModal:${d.id}" ${canTame(S.player, d) ? '' : 'disabled'} data-tip="Send a candidate to win the dragon's trust (${tamingCost()} gold). Wounded and young dragons are easier. If it fails, the candidate dies about ${Math.round((TAMING_DEATH[d.temper] || 0.55) * 100)}% of the time.${d.state !== 'lair' ? '<div class=warn>It must be back in its lair first.</div>' : ''}">${busy ? `Expedition under way (${busy.days}d)` : 'Attempt taming…'}</button>${d.state !== 'lair' ? '<span class="small dim">away from its lair</span>' : ''}</div>`;
+    h += '<div class="btnrow ibrow">' + ibtn(`tameModal:${d.id}`, 'heart', `<h4>${busy ? `Expedition under way: ${busy.days} days` : 'Attempt taming'}</h4>Send a candidate to win the dragon's trust (${tamingCost()} gold). Wounded and young dragons are easier. If it fails, the candidate dies about ${Math.round((TAMING_DEATH[d.temper] || 0.55) * 100)}% of the time.${d.state !== 'lair' ? '<div class=warn>It must be back in its lair first.</div>' : ''}`, !canTame(S.player, d), 'primary', busy ? busy.days + 'd' : '') + (d.state !== 'lair' ? '<span class="small dim">away from its lair</span>' : '') + '</div>';
   }
   return h + '</div>';
 }

@@ -607,3 +607,7 @@ td.on .st-bar > i { background: linear-gradient(90deg, #a06a1a, #ffd870); }
 /* one-line tooltips: a name and its key */
 #tip .tip1 { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 #tip .tip1 h4 { margin: 0; }
+/* icon rows: a thin divider between groups, a lit button for the active mode */
+.ibsep { width: 1px; align-self: stretch; margin: 2px 3px; background: var(--line); }
+.btn.ib.on { background: linear-gradient(180deg, #4a7a2a, #22400e); border-color: #9ad070; box-shadow: 0 0 8px rgba(140,200,100,.45); }
+.btn.ib .bd { font-family: var(--fT); }
