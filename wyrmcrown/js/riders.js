@@ -15,6 +15,36 @@ const RIDER_LAWS = {
     desc: 'Soldiers, shepherds and smiths\' daughters may face the dragons too. The dragons find the boldest wherever they were born, but a commoner on a dragon owes the crown very little.' },
 };
 const LAW_ORDER = ['blood', 'noble', 'open'];
+
+/* ------------------------------------------------------------ battle doctrine
+   How far a realm's riders press a fight. flee: the share of health at which a dragon breaks off
+   (battle; a little more over walls and wards); death: how likely a dragon beaten by another
+   dragon is to die of it; dmg: the harm it does; loyal: what riders think of being asked. */
+const DOCTRINES = {
+  cautious: { short: 'Cautious', name: 'Live to Fly Again', icon: 'eyrie', flee: 0.55, death: 0.35, dmg: 0.9, loyal: 5,
+    desc: 'Riders break off as soon as their dragon is badly hurt and bring it home. Few dragons die, but fights are often left unfinished.' },
+  bold: { short: 'Bold', name: 'Win the Day', icon: 'sword', flee: 0.35, death: 1, dmg: 1, loyal: 0,
+    desc: 'Riders fight hard but turn back before the end.' },
+  reckless: { short: 'To the death', name: 'Blood and Fire', icon: 'skull', flee: 0.15, death: 2, dmg: 1.2, loyal: -8,
+    desc: 'Riders stay in the fight until their dragon can barely fly. They strike harder, and far more dragons and riders die. Riders resent being spent.' },
+};
+const DOC_ORDER = ['cautious', 'bold', 'reckless'];
+const DOC_CHANGE_DAYS = 90;
+// wild dragons and realms that never chose fight boldly
+const doctrineKey = rid => (S.realms[rid] && DOCTRINES[S.realms[rid].doctrine] ? S.realms[rid].doctrine : 'bold');
+const doctrineOf = rid => DOCTRINES[doctrineKey(rid)];
+function setDoctrine(rid, k) {
+  const r = S.realms[rid]; if (!r || !DOCTRINES[k] || doctrineKey(rid) === k) return false;
+  r.doctrine = k; r.docDay = S.day;
+  log(`${r.short} orders its riders: ${DOCTRINES[k].name} (${DOCTRINES[k].short.toLowerCase()}).`, rid === S.player ? 'good' : 'info', [rid]);
+  return true;
+}
+// the AI: bold by default, careful with its last dragon, reckless if warlike
+function aiDoctrine(r) {
+  const aggr = r.pers && r.pers.aggr != null ? r.pers.aggr : 0.5, wings = realmDragons(r.id).filter(d => d.rider >= 0).length;
+  const w = { cautious: Math.max(0, 0.55 - aggr) * 2 + (wings <= 1 ? 0.4 : 0), bold: 0.7, reckless: Math.max(0, aggr - 0.5) * (wings >= 2 ? 3 : wings ? 1.5 : 0) };
+  return weightedPick(DOC_ORDER, k => w[k]);
+}
 const RANKS = { royal: { name: 'Royal kin', loyal: 25 }, noble: { name: 'Noble', loyal: 5 }, common: { name: 'Commoner', loyal: -10 } };
 const REALM_LAW = { caldria: 'blood', isvald: 'blood', azhadi: 'blood', hrothmark: 'open', turvhal: 'open', saryk: 'open', brinehold: 'open', coatl: 'open' };
 const LAW_CHANGE_COST = 80;       // Crown points
@@ -79,6 +109,7 @@ function loyaltyParts(c) {
   const P = [['Base', 40]];
   const rank = charRank(c); P.push([RANKS[rank].name, RANKS[rank].loyal]);
   const law = RIDER_LAWS[riderLaw(r)]; P.push([`Law: ${law.name}`, law.loyal]);
+  const doc = doctrineOf(r.id); P.push([`Doctrine: ${doc.short}`, doc.loyal]);
   const ru = charById(r.ruler);
   if (ru) { P.push(["The ruler's diplomacy", (ru.dip - 2) * 3]); if (ru.dragon >= 0) P.push(['The crown rides a dragon too', 8]); }
   P.push(['Prestige', Math.round(clamp(r.prestige, -100, 100) / 10)]);
@@ -170,6 +201,7 @@ function clearFief(c) { if (c && c.fief != null && c.fief >= 0) { const P = S.pr
 /* ------------------------------------------------------------ plots and rebellion */
 function monthlyRiders() {
   for (const r of S.realms) if (r.alive) trainRealm(r);
+  for (const r of S.realms) if (r.alive && r.ai && (!r.doctrine || (dayToDate(S.day).m === 0 && chance(0.2)))) { const k = aiDoctrine(r); if (!r.doctrine) r.doctrine = k; else setDoctrine(r.id, k); }
   for (const P of S.provinces) if (P.fief >= 0) { const c = charById(P.fief); if (!c || !c.alive || c.realm !== P.owner || c.dragon < 0) { P.fief = -1; if (c) c.fief = -1; } }
   for (const c of S.chars.slice()) {
     if (!c.alive || c.dragon < 0) continue;
@@ -344,11 +376,13 @@ function healInjury(d) {
   I.left -= d.state === 'eyrie' ? 1 : d.state === 'lair' ? 0.8 : (d.state === 'idle' || d.state === 'army') && own ? 0.5 : 0.25;
   if (I.left <= 0) { d.injury = null; if (d.owner === S.player) log(`${d.name}'s wound has healed.`, 'good', [S.player]); }
 }
-// a dragon that fought another dragon: up to half of the beaten die of it (about one in five of all who fight), the rest often carry a wound for months
+// a dragon that fought another dragon: about one beaten dragon in six dies of it (one in three under To the death,
+// one in eighteen when its riders are cautious); the rest often carry a wound for months
+const DUEL_DEATH = { lost: 0.16, won: 0.015 };
 function duelAftermath(d, b, lost, killer) {
   if (!d || d.state === 'dead') return false;
   const P = S.provinces[b.prov];
-  const death = (lost ? 0.45 : 0.05) * (1 - (d.drill || 0) * 0.003) * (dragonClass(d) === 'ancient' ? 0.8 : 1);
+  const death = (lost ? DUEL_DEATH.lost : DUEL_DEATH.won) * doctrineOf(d.owner).death * (1 - (d.drill || 0) * 0.003) * (dragonClass(d) === 'ancient' ? 0.8 : 1);
   if (chance(death)) {
     dragonDies(d, killer, lost ? `torn from the sky above ${P.name}` : `dead of the wounds it took in the sky above ${P.name}`);
     scoreDragonKill(killer, d);
@@ -397,9 +431,10 @@ function ridersHtml() {
   const mine = realmDragons(r.id), riders = realmRiders(r.id).filter(c => c.id !== r.ruler);
   const avg = riders.length ? Math.round(riders.reduce((s, c) => s + loyalty(c), 0) / riders.length) : null;
   const tabs = [['mine', 'Your Dragons', mine.length], ['world', 'Dragons of Aurath', livingDragons().length], ['law', 'Law of the Wing', '']];
-  const pill = (label, val, tip) => `<div class="rd-pill"${tip ? ` data-tip="${esc(tip)}"` : ''}><small>${label}</small><b>${val}</b></div>`;
+  const pill = (label, val, tip, act) => `<div class="rd-pill${act ? ' click' : ''}"${act ? ` data-act="${act}"` : ''}${tip ? ` data-tip="${esc(tip)}"` : ''}><small>${label}</small><b>${val}</b></div>`;
   let h = `<div class="rd-top"><div class="rd-tabs">${tabs.map(([k, t, n]) => `<button class="rd-tab ${UI.ridTab === k ? 'on' : ''}" data-act="ridTab:${k}">${t}${n !== '' ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div>
     <div class="rd-pills">${pill('Law of the wing', `<span class="gold">${law.name}</span>`, `<h4>${law.name}</h4>${law.short}. Change it in the Law of the Wing tab.`)}`
+    + pill('Battle doctrine', `${icon(doctrineOf(r.id).icon)} ${doctrineOf(r.id).short}`, `<h4>${doctrineOf(r.id).name}</h4>${doctrineOf(r.id).desc} Change it in the Law of the Wing tab.`, 'ridTab:law')
     + pill('Bonded dragons', `${mine.filter(d => d.rider >= 0).length} <span class="w">of ${mine.length}</span>`)
     + (avg != null ? pill('Average loyalty', `<span style="color:${loyaltyColor(avg)}">${avg}</span> <span class="w">${loyaltyWord(avg)[0]}</span>`, 'Of your riders, not counting the ruler. Below 30 a rider may start to plot.') : '')
     + (L.trainUp ? pill('Training costs', `<span class="bad">−${fmt1(L.trainUp)}</span> <span class="w">gold a month</span>`) : '') + '</div></div>';
@@ -496,10 +531,32 @@ function ridersWorld() {
   return h;
 }
 
-const LOYALTY_FACTORS = [['Every rider starts at', '40'], ['Rank: royal kin, noble, commoner', '+25, +5, −10'], ['The law of the wing', '+10, 0, −8'], ["The ruler's diplomacy", '±3 a point from 2'], ['The ruler rides a dragon too', '+8'], ['Prestige', 'up to ±10'], ['Stability', '±4 a point'], ['Their own nature', '−12 to +10'], ['Holds a fief', '+20'], ['Wing-Marshal', '+15'], ['Rides an elder or ancient wyrm', '−6'], ['Skill 5 or more', '−4'], ['War exhaustion', 'up to −12'], ['Unpaid stipends (debt)', '−12']];
+const LOYALTY_FACTORS = [['Every rider starts at', '40'], ['Rank: royal kin, noble, commoner', '+25, +5, −10'], ['The law of the wing', '+10, 0, −8'], ['Battle doctrine', '+5, 0, −8'], ["The ruler's diplomacy", '±3 a point from 2'], ['The ruler rides a dragon too', '+8'], ['Prestige', 'up to ±10'], ['Stability', '±4 a point'], ['Their own nature', '−12 to +10'], ['Holds a fief', '+20'], ['Wing-Marshal', '+15'], ['Rides an elder or ancient wyrm', '−6'], ['Skill 5 or more', '−4'], ['War exhaustion', 'up to −12'], ['Unpaid stipends (debt)', '−12']];
+// how hard the realm's riders fight: three wide tiles
+function doctrineChips(D) {
+  const ch = (ic, v, lbl, cls = '') => `<span class="pr ${cls}">${icon(ic)}${v}<small>${lbl}</small></span>`;
+  return ch('halt', pct(D.flee), 'retreat', '')
+    + ch('skull', '×' + D.death, 'deaths', D.death < 1 ? 'good' : D.death > 1 ? 'bad' : '')
+    + ch('fire', D.dmg === 1 ? '±0%' : signed(Math.round((D.dmg - 1) * 100), 0) + '%', 'harm', D.dmg > 1 ? 'good' : D.dmg < 1 ? 'bad' : '')
+    + ch('heart', D.loyal ? signed(D.loyal, 0) : '±0', 'loyalty', D.loyal > 0 ? 'good' : D.loyal < 0 ? 'bad' : '');
+}
+function canChangeDoctrine(rid) {
+  const r = S.realms[rid], wait = r.docDay != null ? r.docDay + DOC_CHANGE_DAYS - S.day : 0;
+  return wait > 0 ? { ok: false, why: `New orders were given ${S.day - r.docDay} days ago. The riders can be ordered again in ${wait} days.` } : { ok: true };
+}
+function doctrineHtml(r) {
+  const cur = doctrineKey(r.id), v = canChangeDoctrine(r.id);
+  let h = `<div class="rd-h"><h3>Battle doctrine</h3><span class="small dim">how hard your riders press a fight · can change every ${DOC_CHANGE_DAYS} days</span></div><div class="rd-tiles t3 rd-docs">`;
+  for (const k of DOC_ORDER) {
+    const D = DOCTRINES[k];
+    const tip = `<h4>${D.name}</h4>${D.desc}<div class=kv><span>Breaks off at</span><span>${pct(D.flee)} health</span></div><div class=kv><span>Dragon deaths after a lost dragon fight</span><span>×${D.death}</span></div><div class=kv><span>Harm done in battle and siege</span><span>${Math.round(D.dmg * 100)}%</span></div><div class=kv><span>Riders' loyalty</span><span>${D.loyal ? signed(D.loyal, 0) : '—'}</span></div>${k === cur ? '' : v.ok ? '<div class=warn>Click to give these orders.</div>' : `<div class=bad>${esc(v.why)}</div>`}`;
+    h += rdTile(`ridDoc:${k}`, D.icon, `${D.short} <small>${D.name}</small>`, doctrineChips(D), esc(tip), { on: k === cur, dis: k !== cur && !v.ok, cls: 'h' + (k === 'reckless' ? ' danger' : '') });
+  }
+  return h + '</div>';
+}
 function ridersLaw() {
   const r = S.realms[S.player], cur = riderLaw(r);
-  let h = '<p class="rd-intro">Who may stand before a dragon in the Rite of Kindling, or walk into a wild dragon\'s lair? A narrow law gives few candidates but loyal riders. A wide one finds the dragons more willing riders, who owe the crown less. The ruler and the heir may always ride.</p><div class="rd-laws">';
+  let h = doctrineHtml(r) + '<div class="rd-h"><h3>Law of the wing</h3></div><p class="rd-intro">Who may stand before a dragon in the Rite of Kindling, or walk into a wild dragon\'s lair? A narrow law gives few candidates but loyal riders. A wide one finds the dragons more willing riders, who owe the crown less. The ruler and the heir may always ride.</p><div class="rd-laws">';
   for (const k of LAW_ORDER) {
     const L = RIDER_LAWS[k], v = canChangeLaw(r.id, k);
     h += `<div class="rd-law ${k === cur ? 'on' : ''}"><h3>${L.name}</h3><div class="who">${L.short}</div><p>${L.desc}</p>
@@ -526,6 +583,7 @@ ACT.ridBond = id => { const d = dragonById(+id); if (d) swapModal(() => bondModa
 ACT.ridTrain = (id, k) => { const d = dragonById(+id); if (!d || d.owner !== S.player) return; setTraining(d, k === 'off' ? null : k); renderRiders(); };
 ACT.dTrain = (id, k) => { const d = dragonById(+id); if (!d || d.owner !== S.player) return; if (setTraining(d, k === 'off' ? null : k) && k !== 'off') toast(`${d.name} begins ${TRAIN[k].name.toLowerCase()}.`, 'good'); };
 ACT.ridLaw = k => { if (changeRiderLaw(S.player, k)) renderRiders(); };
+ACT.ridDoc = k => { if (canChangeDoctrine(S.player).ok && setDoctrine(S.player, k)) renderRiders(); };
 ACT.ridFavor = (cid, k) => {
   const c = charById(+cid); if (!c) return;
   if (k === 'fief' && !(c.fief >= 0)) {

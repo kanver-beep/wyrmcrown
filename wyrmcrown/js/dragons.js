@@ -138,7 +138,7 @@ function scorchTick(d, wild) {
     const arc = S.realms[P.controller] ? S.realms[P.controller].adv.arcana : 0;
     d.hp -= 9 * wl * (1 + arc * 0.05); if (Math.random() < 0.35) R_bolt(p, d);
     if (d.hp <= 0) { dragonDies(d, P.controller, `brought down by the ward-spires of ${P.name}`); scoreDragonKill(P.controller, d); return; }
-    if (d.hp < dragonMaxHp(d) * 0.4) { dragonFlee(d); return; }
+    if (d.hp < dragonMaxHp(d) * (doctrineOf(d.owner).flee + 0.05)) { dragonFlee(d); return; }
   }
   if (!wild && P.owner >= 0) { addDread(d.owner, P.owner, 0.5, p); }
   if (P.devastation >= 100 && !wild) { d.state = 'idle'; if (isHuman(d.owner)) log(`${P.name} is ash. ${d.name} circles, waiting.`, 'info', [S.player]); }

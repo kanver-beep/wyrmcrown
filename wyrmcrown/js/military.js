@@ -262,7 +262,7 @@ function battleTick(b) {
     const myDr = me.dragons.slice();
     const aerial = Math.min(myDr.length, foeDr.length);
     myDr.forEach((d, k) => {
-      const might = dragonMight(d) * riderMult(d) * (d.roused ? 0.8 : 1);
+      const might = dragonMight(d) * riderMult(d) * (d.roused ? 0.8 : 1) * doctrineOf(d.owner).dmg;
       if (k < aerial || (foe.total <= 0 && foeDr.length)) {
         const tgt = foeDr[k % foeDr.length];
         hurt(tgt, might * 1.1 * randf(0.7, 1.3));
@@ -309,7 +309,7 @@ function battleTick(b) {
   for (const [id, v] of dragonDmg) {
     const d = dragonById(id); if (!d) continue; const mh = dragonMaxHp(d);
     // dragons are hard to kill outright: a healthy one usually tears itself free before the end
-    if (d.hp - v <= 0 && d.hp > mh * 0.2 && chance(0.7)) d.hp = Math.max(1, mh * 0.06); else d.hp -= v;
+    if (d.hp - v <= 0 && d.hp > mh * 0.2 && chance(1 - 0.2 * doctrineOf(d.owner).death)) d.hp = Math.max(1, mh * 0.06); else d.hp -= v;
   }
   // resolve departures
   for (let i = 0; i < 2; i++) {
@@ -319,7 +319,7 @@ function battleTick(b) {
     }
     for (const d of st[i].dragons) {
       if (d.hp <= 0) { b.sides[i].dragons = b.sides[i].dragons.filter(x => x !== d.id); const killer = b.sides[1 - i].realms[0]; dragonDies(d, killer, `slain at the Battle of ${S.provinces[b.prov].name}`); scoreDragonKill(killer, d); }
-      else if (d.hp < dragonMaxHp(d) * 0.35) {
+      else if (d.hp < dragonMaxHp(d) * doctrineOf(d.owner).flee) {
         b.sides[i].dragons = b.sides[i].dragons.filter(x => x !== d.id);
         // driven from the sky by another dragon: it may die of it, or carry a wound home
         if (b.duel && b.duel[d.id] && duelAftermath(d, b, true, b.sides[1 - i].realms[0])) continue;
@@ -428,10 +428,10 @@ function dailySieges() {
     const ws = wardStrength(p, ctrl), wl = wardLevelAt(p);
     const arcC = S.realms[ctrl] ? S.realms[ctrl].adv.arcana : 0;
     for (const d of drs) {
-      rate += dragonMight(d) / 38 * riderMult(d) * (1 - ws) * (walls === 0 ? 2 : 1);
+      rate += dragonMight(d) / 38 * riderMult(d) * doctrineOf(d.owner).dmg * (1 - ws) * (walls === 0 ? 2 : 1);
       if (wl > 0) { d.hp -= 9 * wl * (1 + arcC * 0.05); if (Math.random() < 0.3) R_bolt(p, d); }
       if (d.hp <= 0) { dragonDies(d, ctrl, `struck down by the ward-spires of ${P.name}`); scoreDragonKill(ctrl, d); }
-      else if (d.hp < dragonMaxHp(d) * 0.4) dragonFlee(d);
+      else if (d.hp < dragonMaxHp(d) * (doctrineOf(d.owner).flee + 0.05)) dragonFlee(d);
     }
     P.siege.progress += rate;
     if (P.siege.day % 15 === 0 && bes.length) {

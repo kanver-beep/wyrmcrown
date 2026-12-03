@@ -663,3 +663,14 @@ body.observer #toasts { top: 112px; }
 .obs-r small { font-size: 14.5px; color: var(--ink-dim); display: flex; align-items: center; gap: 3px; }
 .obs-r small .ico { width: 13px; height: 13px; }
 #panel:not(.hidden) ~ #obsbar { left: calc(50% + 122px); }
+/* ---------- battle doctrine ---------- */
+.rd-scroll > .rd-h:first-child { margin-top: 2px; }
+.rd-pill.click { cursor: pointer; } .rd-pill.click:hover { border-color: var(--gold); }
+.rd-pill b .ico { width: 18px; height: 18px; vertical-align: -2px; }
+.rd-docs .rd-tile.h { padding: 12px 16px; gap: 14px; }
+.rd-docs .rd-tile.h .ti { width: 50px; height: 50px; } .rd-docs .rd-tile.h .ti .ico { width: 28px; height: 28px; }
+.rd-docs .rd-tile b { font-size: 15px; } .rd-docs .rd-tile b small { display: block; font-family: var(--fB); font-size: 15px; font-style: italic; letter-spacing: 0; color: #bfae8a; font-weight: 400; margin-top: 2px; }
+.rd-docs .rd-tile .tc { gap: 4px 12px; margin-top: 4px; }
+.rd-tile .pr.bad { color: #f08a70; }
+.rd-tile.danger.on { border-color: #d0603e; box-shadow: 0 0 12px rgba(220,90,50,.35); }
+.rd-docs .rd-tile .pr { font-size: 18.5px; } .rd-docs .rd-tile .pr small { font-size: 15.5px; margin-left: 2px; } .rd-docs .rd-tile .pr .ico { width: 17px; height: 17px; }
