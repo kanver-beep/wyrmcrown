@@ -106,7 +106,7 @@ const KEY_HELP = [[
   ['Other', [['Esc', 'Deselect, close, or open the menu'], ['F5', 'Quick-save'], ['?', 'This list']]],
 ], [
   ['Command', [['Click', 'Select'], ['Drag', 'Select several'], ['Shift+Click', 'Add to or remove from the selection'], ['Right-click', 'March or fly there'], ['Tab / Shift+Tab', 'Next / previous army or dragon'], ['H', 'Halt']]],
-  ['Panels', [['C', 'Court & Crown'], ['T', 'Treasury'], ['I', 'Investments'], ['R', 'Military'], ['K', 'Dragons & Dragonriders'], ['N', 'Diplomacy'], ['V', 'Advances'], ['G', 'Missions'], ['O', 'Statistics'], ['B', 'The Chronicle'], ['F1', 'How to Rule']]],
+  ['Panels', [['C', 'Court & Crown'], ['T', 'Treasury'], ['I', 'Investments'], ['R', 'Military'], ['K', 'Dragons & Riders'], ['N', 'Diplomacy'], ['V', 'Advances'], ['G', 'Missions'], ['O', 'Statistics'], ['B', 'The Chronicle'], ['F1', 'How to Rule']]],
 ]];
 function shortcutsHtml() {
   const keys = k => k.split(/ (or|\/) /).map((p, i) => i % 2 ? `<span class="dim">${p}</span>` : `<kbd>${esc(p)}</kbd>`).join(' ');

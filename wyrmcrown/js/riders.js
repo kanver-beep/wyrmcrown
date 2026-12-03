@@ -365,7 +365,7 @@ function ridersModal(tab) {
   if (tab) UI.ridTab = tab;
   if (ridersShown()) return renderRiders();
   UI.ridTab = UI.ridTab || 'mine';
-  showModal({ title: 'Dragons & Dragonriders', cls: 'riders', html: ridersHtml(), opts: [{ label: 'Close', fn: () => {} }], esc: 0, onOpen: drawModalPortraits });
+  showModal({ title: 'Dragons & Riders', cls: 'riders', html: ridersHtml(), opts: [{ label: 'Close', fn: () => {} }], esc: 0, onOpen: drawModalPortraits });
 }
 function renderRiders() {
   if (!ridersShown()) return;

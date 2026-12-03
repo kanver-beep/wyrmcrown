@@ -604,3 +604,6 @@ td.on .st-bar > i { background: linear-gradient(90deg, #a06a1a, #ffd870); }
 #panel:not(.hidden) ~ #toasts { left: calc(50% + 122px); width: min(560px, calc(100% - 850px)); }
 #toasts .toast { max-width: 100%; }
 .tb-name, .tb-ruler { white-space: nowrap; }
+/* one-line tooltips: a name and its key */
+#tip .tip1 { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+#tip .tip1 h4 { margin: 0; }
