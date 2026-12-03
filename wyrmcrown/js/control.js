@@ -65,12 +65,12 @@ function ctrlBreakdown(p) {
     add('Distance from the capital', -Math.min(25, Math.max(0, d - 200) / 20));
   }
   add('Stability', r.stability * 6);
-  add('Statecraft', r.adv.state * 1.5);
+  add('Advances', tmod(r.id, 'ctrl'));
   if (P.culture !== r.culture) add(`${CULTURES[P.culture] ? CULTURES[P.culture].name : 'Foreign'} people`, -10);
   if (P.faith !== r.faith) add(`${FAITHS[P.faith] ? FAITHS[P.faith].name : 'Foreign'} faith`, -15);
   if (homeAlive(P)) add(`Longs for ${S.realms[P.home].short}`, -15);
   else if (P.home != null && P.home >= 0 && P.home !== P.owner && S.realms[P.home]) add(`Remembers ${S.realms[P.home].short}`, -5);
-  if (P.b.temple) add('Temple', 10);
+  if (P.b.temple) add(P.b.temple >= 2 ? 'Cathedral' : 'Temple', P.b.temple >= 2 ? 15 : 10);
   if (P.b.walls) add('Walls and garrison', P.b.walls * 4);
   else if (M.provs[p].neighbors.some(q => S.provinces[q].owner === P.owner && S.provinces[q].b.walls >= 2)) add('A fortress nearby', 5);
   if (troopsAt(p, P.owner)) add('Troops stationed here', 15);
@@ -82,12 +82,12 @@ function ctrlBreakdown(p) {
   if (P.fear > S.day) add('A revolt crushed', 10);
   add('War exhaustion', -Math.min(15, r.warExh));
   add('Devastation', -Math.min(20, P.devastation / 5));
-  add('Lasting effects', rmod(P.owner, 'ctrl'));
+  add('Lasting effects', rmod(P.owner, 'ctrl') - tmod(P.owner, 'ctrl'));
   return out;
 }
 const ctrlTarget = p => clamp(ctrlBreakdown(p).reduce((s, [, v]) => s + v, 0), 0, 100);
 // points a month toward a higher target; under a dragon's eye people fall in line faster (a tenth of its awe)
-const ctrlRise = (r, awe = 0) => 2 + r.adv.state * 0.2 + awe / 10;
+const ctrlRise = (r, awe = 0) => 2 + tmod(r.id, 'ctrlRise') + awe / 10;
 const CTRL_FALL = 3;
 
 /* ------------------------------------------------------------ monthly */
@@ -281,7 +281,7 @@ function aiControl(r) {
     }
     if (P.ctrl >= 45 && !(P.rebels > 30)) break;
     if (P.rebels > 40 && r.sword >= harshCost(P) + 80) harshMeasures(r.id, P.id);
-    if (r.crown >= enforceCost(P) + 40) enforceRule(r.id, P.id);
+    if (r.crown >= enforceCost(P) + 40 + (P.ctrl >= 35 ? aiSave(r, 'crown') : 0)) enforceRule(r.id, P.id);
     if (!P.charter && P.rebels > 60 && ctrlTarget(P.id) < CTRL.unrest - 5 && !troopsAt(P.id, r.id)) toggleCharter(r.id, P.id);
   }
 }

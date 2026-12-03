@@ -44,8 +44,7 @@ function aiEconomy(r) {
   const L = r.ledger || calcLedger(r.id);
   if (r.stability < 1 && r.crown >= stabilityCost(r.id)) raiseStability(r.id);
   aiControl(r); // enforce rule, harsh measures and charters where control slips (control.js)
-  const order = inAnyWar(r.id) ? ['war', 'arcana', 'state', 'commerce'] : r.pers.mage > 0.6 ? ['arcana', 'state', 'commerce', 'war'] : ['state', 'war', 'commerce', 'arcana'];
-  for (const t of order) { const pt = ADVANCES[t].pts; if (r.adv[t] < 10 && r[pt] >= advCost(r.id, t) + (t === 'arcana' ? 20 : 40)) buyAdvance(r.id, t); }
+  aiTech(r); // the tree of advances (tech.js)
   for (const [k, pt] of [['tax', 'crown'], ['prod', 'envoy'], ['mp', 'sword']]) {
     if (r[pt] > 420) { const ps = realmProvs(r.id).filter(p => S.provinces[p].ctrl >= 50 && !S.provinces[p].revolt); if (ps.length) { const best = ps.sort((a, b) => devCost(S.provinces[a], k) - devCost(S.provinces[b], k))[0]; develop(r.id, best, k); } }
   }
@@ -170,12 +169,12 @@ function aiDiplomacy(r) {
     }
   }
   // claims on weak neighbours
-  if (r.envoy > 110 && r.pers.aggr > 0.35 && !inAnyWar(r.id)) {
+  if (r.envoy > 110 + aiSave(r, 'envoy') * 0.5 && r.pers.aggr > 0.35 && !inAnyWar(r.id)) {
     const n = neighborsOf(r.id).filter(x => !isAlly(r.id, x) && realmMilitary(x) < realmMilitary(r.id) * 0.9 && casusBelli(r.id, x).key === 'none').sort((a, b) => realmMilitary(a) - realmMilitary(b))[0];
     if (n != null) { const p = realmProvs(n).find(q => M.provs[q].neighbors.some(k => S.provinces[k].owner === r.id) && !r.claims.includes(q)); if (p != null) fabricateClaim(r.id, p); }
   }
   // court strong neighbours
-  if (r.envoy > 180) {
+  if (r.envoy > 180 + aiSave(r, 'envoy')) {
     const n = neighborsOf(r.id).filter(x => opinion(x, r.id) < 40 && realmMilitary(x) > realmMilitary(r.id)).sort((a, b) => realmMilitary(b) - realmMilitary(a))[0];
     if (n != null) improveRelations(r.id, n);
   }

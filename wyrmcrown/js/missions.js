@@ -72,8 +72,8 @@ const MG = {
     return { t: n > 1 ? `${n} provinces with ${aan(nm)} ${nm}` : `${ucFirst(aan(nm))} ${nm}`, ok: r => cnt(r) >= n, p: r => `${cnt(r)}/${n}` };
   },
   buildCap: (b, lvl) => { const nm = BUILDINGS[b].levels[lvl - 1]; return { t: r => `${ucFirst(aan(nm))} ${nm} in ${pname(r.capital)}`, ok: r => S.provinces[r.capital].b[b] >= lvl, prov: r => r.capital }; },
-  adv: (k, n) => ({ t: `${ADVANCES[k].name} ${n}`, ok: r => r.adv[k] >= n, p: r => `${r.adv[k]}/${n}` }),
-  advAll: n => ({ t: `Every advance at ${n} or more`, ok: r => Object.values(r.adv).every(v => v >= n), p: r => `lowest ${Math.min(...Object.values(r.adv))}` }),
+  adv: (k, n) => ({ t: `${n} ${TECH_BRANCHES[ADV_BR[k]].name} advances`, ok: r => techCount(r.id, ADV_BR[k]) >= n, p: r => `${techCount(r.id, ADV_BR[k])}/${n}` }),
+  advAll: n => ({ t: `${n} advances in Statecraft, Commerce, Warcraft and Arcana`, ok: r => ['crown', 'envoy', 'sword', 'aether'].every(b => techCount(r.id, b) >= n), p: r => `lowest ${Math.min(...['crown', 'envoy', 'sword', 'aether'].map(b => techCount(r.id, b)))}` }),
   stab: n => ({ t: `Stability +${n}`, ok: r => r.stability >= n, p: r => (r.stability > 0 ? '+' : '') + r.stability, stabNeed: n }),
   prestige: n => ({ t: `Prestige ${n}`, ok: r => r.prestige >= n, p: r => `${Math.round(r.prestige)}/${n}` }),
   gold: n => ({ t: `${n} gold in the treasury`, ok: r => r.gold >= n, p: r => `${Math.round(r.gold)}/${n}` }),
@@ -122,7 +122,8 @@ const bestProvs = (r, k, ok = () => true) => realmProvs(r.id).filter(p => S.prov
 function addDev(P, n) { for (let i = 0; i < n; i++) { const k = ['tax', 'prod', 'mp'].sort((a, b) => P.dev[a] - P.dev[b])[0]; P.dev[k]++; } }
 // the provinces a pacification covers: every one you hold (no spec), an old realm's lands, or the Glassfields
 const pacifySpec = (r, spec) => (spec == null ? realmProvs(r.id) : spec === 'glass' ? [glassfields()].filter(p => p >= 0) : landsOf(spec)).filter(p => S.provinces[p].owner === r.id);
-const advName = (k, n) => `${n > 1 ? `${n} levels` : 'A level'} of ${ADVANCES[k].name}`;
+const ADV_BR = { state: 'crown', commerce: 'envoy', war: 'sword', arcana: 'aether' };
+const advName = (k, n) => `${n > 1 ? `${n} ${TECH_BRANCHES[ADV_BR[k]].name} advances` : `A ${TECH_BRANCHES[ADV_BR[k]].name} advance`}`;
 // each reward: t (full text), s (short label for the mission card), f (what it does), cost (a price, not a gift)
 const MR = {
   gold: n => ({ t: `${n} gold`, s: `+${n} gold`, f: r => { r.gold += n; } }),
@@ -159,7 +160,7 @@ const MR = {
       for (const p of bestProvs(r, n, (P, q) => P.b[b] < B.levels.length && (b !== 'mine' || M.provs[q].emberglass))) { const P = S.provinces[p]; P.b[b]++; if (b === 'walls') P.garrison = garrisonMax(p); }
       if (b === 'walls' || b === 'wards') R.polDirty = true;
     } }),
-  adv: (k, n = 1) => ({ t: `${advName(k, n)}, free`, s: `+${n} ${ADVANCES[k].name}`, f: r => { r.adv[k] = Math.min(10, r.adv[k] + n); } }),
+  adv: (k, n = 1) => ({ t: `${advName(k, n)}, free`, s: `+${n} ${TECH_BRANCHES[ADV_BR[k]].name}`, f: r => { grantTech(r.id, ADV_BR[k], n); } }),
   army: (regs, name) => ({ t: `${name}: ${regsText(regs)} regiments, raised free in your capital`, s: `${regsCount(regs)} regiments`,
     f: r => { const list = []; for (const [t, n] of Object.entries(regs)) for (let i = 0; i < n; i++) list.push({ t, men: UNITS[t].men }); const a = createArmy(r.id, r.capital, list); a.name = name; } }),
   candidate: () => ({ t: 'A gifted would-be rider joins your court (skill 5)', s: 'Rider',
@@ -742,7 +743,7 @@ function bindingTick() {
   if (P.controller !== o.id || o.aether < 5) return; // occupied or starved of aether: the rite falters
   o.aether -= 3;
   const before = F.binding || 0;
-  F.binding = Math.min(100, before + 0.6 + o.adv.arcana * 0.07 + Math.min(10, realmMageCircles(o.id)) * 0.03);
+  F.binding = Math.min(100, before + 0.6 + techCount(o.id, 'aether') * 0.06 + Math.min(10, realmMageCircles(o.id)) * 0.03);
   if (before < 50 && F.binding >= 50) {
     plotNote('The Ashen Sea Boils', 'Off the coast of Oruun the sea boiled for three days. The Second Binding was half done.');
     log('The Ashen Sea boils off Oruun: the Second Binding is half done.', 'world', []);

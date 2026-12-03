@@ -53,11 +53,20 @@ The world is generated deterministically at start-up, which takes about 2 second
 
 ## Core systems
 
-- **Economy:** tax, production and manpower development; trade goods; Crown, Envoy and Sword points; Aether drawn from emberglass; eight building types; four advance tracks; force limits; debt and bankruptcy.
+- **Economy:** tax, production and manpower development; trade goods; Crown, Envoy and Sword points; Aether drawn from emberglass; eight building types, four of them with a second level; force limits; debt and bankruptcy.
+- **Advances** (**V**): a tree of 71 discoveries in five branches, in the manner of HoI4's research trees but bought at once with EU4-style points:
+  - *Statecraft* (Crown): tax, control, building costs, Crown points; Temple and Cathedral, Stone Keep, Bastion and Citadel.
+  - *Commerce* (Envoy): production, opinion, less Dread, cheaper claims, Envoy points; Market and Guildhall.
+  - *Warcraft* (Sword): morale, damage, fewer casualties, siege speed, force limit, manpower; Barracks and Drill Yard; **better units**: Infantry → Men-at-Arms → Pike Squares → Halberd Guard, Cavalry → Mounted Sergeants → Knights → Lancers of the Crown, Siege Engines → Trebuchets → Emberglass Bombards. Each tier hits harder and costs 10% more to raise. Dragon-bane Ballistae let siege engines shoot at dragons.
+  - *Arcana* (Aether): the Arcanum and High Arcanum, emberglass mines, the three levels of ward-spires, ward strength, mage power (Mage Circle → Battle Magi → Stormcallers).
+  - *Dragonlore* (half Crown, half Sword): Eyrie and Great Eyrie, chance in the Kindling and to tame, dragon might, healing, training speed, riders' loyalty.
+  - Lines show what an advance needs (a dashed line: any one of them). Some come in pairs where taking one closes the other: Centralisation or the Charter of the Estates, Free Trade or Royal Monopolies, Shield and Pike or Shock and Pursuit, the Aegis of the Spires or Dragonbane Lore, Bonds of Blood or the Iron Saddle.
+  - Every advance sits in a year from 1104 to 1172. Bought before its year it costs 5% more for every year early (at most +150%).
+  - Each realm starts with the advances its old learning gives it. The AI chooses by temperament and saves its points for the next one. Missions that once gave levels of Statecraft, Commerce, Warcraft or Arcana now ask for, or give, advances in that branch.
 - **Control and revolts** (replaces cores and integration):
   - Every province has a **Control** score from 0 to 100. Each month it drifts toward a target (by 2–4 points up, 3 down). Hover the value in the province panel to see every part of the target:
     - Down: distance from the capital (up to −25), a foreign culture (−10) or faith (−15), people who still **long for their old realm** (−15 while it lives, −5 once it is gone), war exhaustion and devastation.
-    - Up: stability (+6 a point), Statecraft, a temple (+10), walls (+4 a level) or a fortress next door (+5), **troops stationed** there (+15), a crushed revolt (+10 for five years), the decrees below, and **a dragon's shadow**.
+    - Up: stability (+6 a point), advances, a temple (+10), walls (+4 a level) or a fortress next door (+5), **troops stationed** there (+15), a crushed revolt (+10 for five years), the decrees below, and **a dragon's shadow**.
   - **Dragons keep order.** A dragon of the realm at rest (in its eyrie, on the ground or with an army) raises control where it is and around it, by its age:
 
     | Age | Where it rests | One province away | Two away |
@@ -143,6 +152,7 @@ The world is generated deterministically at start-up, which takes about 2 second
 | `control.js` | Province control: the target and its breakdown, monthly drift, unrest, revolts and how they end, the crown's decrees, the AI's handling of all this, and migration of saves made before it |
 | `ui.js`, `panels.js`, `icons.js`, `heraldry.js`, `input.js`, `main.js` | Interface and main loop |
 | `prefs.js` | Settings (interface size, autosave), save slots and autosave, keyboard shortcuts |
+| `tech.js` | The tree of advances: its branches and nodes, effects (through `rmod`), building unlocks, unit tiers, costs, the AI's choices and the Advances window |
 | `riders.js` | The law of the wing, riders' loyalty, favours, plots and rebellions, training, dragon wounds and the aftermath of fights between dragons, and the Dragonriders window |
 | `stats.js` | The Statistics window |
 | `observer.js` | Observer mode: following a realm, taking control, the observer strip, and the guard that refuses orders while you watch |

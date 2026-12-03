@@ -13,12 +13,12 @@ function pointsIncome(rid, k) {
 }
 function maxManpower(rid) {
   let s = 0;
-  for (const p of realmProvs(rid)) { const P = S.provinces[p]; s += P.dev.mp * 520 * (P.b.barracks ? 1.5 : 1) * ctrlF(P); }
+  for (const p of realmProvs(rid)) { const P = S.provinces[p]; s += P.dev.mp * 520 * BLD_MULT.barracks[P.b.barracks] * ctrlF(P); }
   return Math.round((4000 + s) * (1 + rmod(rid, 'mp')));
 }
 function forceLimit(rid) {
   let fl = 6;
-  for (const p of realmProvs(rid)) { const P = S.provinces[p]; fl += provDev(P) * 0.095 * ctrlF(P) + (P.b.barracks ? 1 : 0); }
+  for (const p of realmProvs(rid)) { const P = S.provinces[p]; fl += provDev(P) * 0.095 * ctrlF(P) + P.b.barracks; }
   return Math.round(fl + rmod(rid, 'fl'));
 }
 function realmRegs(rid) { let n = 0; for (const a of S.armies) if (a.owner === rid) for (const r of a.regs) if (r.t !== 'mage') n++; return n; }
@@ -34,14 +34,13 @@ function calcLedger(rid) {
     L.fortUp += P.b.walls * 0.32; L.wardAe += P.b.wards * 0.25;
     if (P.controller !== rid || P.revolt) continue;
     const cf = ctrlF(P) * (P.fief >= 0 ? 0.7 : 1), df = devastF(P); // a rider's fief keeps 30% for its lord
-    L.tax += P.dev.tax * 0.28 * (P.b.temple ? 1.4 : 1) * cf * df;
-    L.prod += P.dev.prod * GOODS[P.good].v * 0.1 * (P.b.market ? 1.5 : 1) * cf * df;
+    L.tax += P.dev.tax * 0.28 * BLD_MULT.temple[P.b.temple] * cf * df;
+    L.prod += P.dev.prod * GOODS[P.good].v * 0.1 * BLD_MULT.market[P.b.market] * cf * df;
     if (GOODS[P.good].aether) L.aeIn += 0.5 * cf;
-    if (P.b.mine) L.aeIn += 1.2; if (P.b.arcanum) L.aeIn += 0.4;
-    L.mpIn += P.dev.mp * 55 * (P.b.barracks ? 1.5 : 1) * cf * df;
+    if (P.b.mine) L.aeIn += 1.2; if (P.b.arcanum) L.aeIn += P.b.arcanum >= 2 ? 1.0 : 0.4;
+    L.mpIn += P.dev.mp * 55 * BLD_MULT.barracks[P.b.barracks] * cf * df;
   }
-  L.tax *= 1 + r.stability * 0.05 + r.adv.state * 0.04;
-  L.prod *= 1 + r.adv.commerce * 0.05;
+  L.tax *= 1 + r.stability * 0.05;
   if (r.key === 'merrowgate') L.prod *= 1.15;
   if (r.key === 'orreth') L.aeIn *= 1.25;
   // lasting effects of missions and the story of the age
@@ -94,7 +93,7 @@ function monthlyEconomy() {
 function buildLevelNext(P, key) { return P.b[key]; } // index of next level
 function buildCost(rid, key, lvl) {
   const B = BUILDINGS[key]; const r = S.realms[rid];
-  return { gold: Math.round(B.cost[lvl] * (1 - r.adv.state * 0.03) * (1 - rmod(rid, 'build'))), aether: B.aether ? B.aether[lvl] : 0, days: B.days[lvl] };
+  return { gold: Math.round(B.cost[lvl] * (1 - Math.min(0.6, rmod(rid, 'build')))), aether: B.aether ? B.aether[lvl] : 0, days: B.days[lvl] };
 }
 function canBuild(rid, p, key) {
   const P = S.provinces[p], B = BUILDINGS[key], r = S.realms[rid];
@@ -103,7 +102,7 @@ function canBuild(rid, p, key) {
   if (P.build) return { ok: false, why: 'Already building' };
   const lvl = P.b[key]; if (lvl >= B.levels.length) return { ok: false, why: 'Fully built' };
   if (key === 'mine' && !M.provs[p].emberglass) return { ok: false, why: 'Needs emberglass' };
-  if (r.adv[B.reqTrack] < B.req[lvl]) return { ok: false, why: `Needs ${ADVANCES[B.reqTrack].name} ${B.req[lvl]}` };
+  if (B.tech && B.tech[lvl] && !hasTech(rid, B.tech[lvl])) return { ok: false, why: `Needs the advance ${TECH[B.tech[lvl]].name}` };
   const c = buildCost(rid, key, lvl);
   if (r.gold < c.gold) return { ok: false, why: `Needs ${c.gold} gold` };
   if (r.aether < c.aether) return { ok: false, why: `Needs ${c.aether} aether` };
@@ -131,21 +130,21 @@ function dailyBuilds() {
       // all queued regiments train side by side and muster into one army
       const own = P.recruit[0].owner;
       if (P.controller !== own) continue;
-      const sp = P.b.barracks ? 1.25 : 1;
+      const sp = [1, 1.25, 1.45][P.b.barracks] || 1;
       for (const q of P.recruit) q.days -= sp;
       const done = P.recruit.filter(q => q.days <= 0);
       if (done.length) {
         P.recruit = P.recruit.filter(q => q.days > 0);
         let a = S.armies.find(x => x.owner === own && x.prov === P.id && x.next < 0 && x.battle < 0 && !x.retreat);
         for (const q of done) { const reg = { t: q.t, men: UNITS[q.t].men }; if (a) a.regs.push(reg); else a = createArmy(own, P.id, [reg]); }
-        if (isHuman(own)) log(done.length > 1 ? `${done.length} new regiments ready in ${P.name}.` : `New ${UNITS[done[0].t].name} ready in ${P.name}.`, 'good', [S.player]);
+        if (isHuman(own)) log(done.length > 1 ? `${done.length} new regiments ready in ${P.name}.` : `New ${unitName(own, done[0].t)} ready in ${P.name}.`, 'good', [S.player]);
       }
     }
   }
 }
 
 /* ------------------------------------------------------------ recruitment */
-function recruitCost(rid, t) { const u = UNITS[t]; return { gold: u.cost, aether: u.aether || 0, men: u.men }; }
+function recruitCost(rid, t) { const u = UNITS[t]; return { gold: Math.round(u.cost * (1 + unitTier(rid, t) * UNIT_TIER_COST)), aether: u.aether || 0, men: u.men }; }
 function canRecruit(rid, p, t) {
   const P = S.provinces[p], r = S.realms[rid];
   if (P.owner !== rid || P.controller !== rid) return { ok: false, why: 'Must be your controlled province' };
@@ -172,13 +171,13 @@ const ARMY_TEMPLATES = [
   { key: 'field', name: 'Field Army', regs: { inf: 6, cav: 2 } },
   { key: 'host', name: 'Great Host', regs: { inf: 8, cav: 3, siege: 1 } },
 ];
-function templateCost(tpl) {
+function templateCost(tpl, rid = S.player) {
   let gold = 0, men = 0, n = 0, days = 0;
-  for (const [t, k] of Object.entries(tpl.regs)) { gold += UNITS[t].cost * k; men += UNITS[t].men * k; n += k; days = Math.max(days, UNITS[t].days); }
+  for (const [t, k] of Object.entries(tpl.regs)) { gold += recruitCost(rid, t).gold * k; men += UNITS[t].men * k; n += k; days = Math.max(days, UNITS[t].days); }
   return { gold, men, n, days };
 }
 function canRecruitTemplate(rid, p, tpl) {
-  const v = canRecruit(rid, p, 'inf'); const c = templateCost(tpl), r = S.realms[rid];
+  const v = canRecruit(rid, p, 'inf'); const c = templateCost(tpl, rid), r = S.realms[rid];
   if (!v.ok && !/gold|manpower/i.test(v.why)) return v;
   if (S.provinces[p].recruit.length + c.n > RECRUIT_CAP) return { ok: false, why: 'Recruitment queue too full' };
   if (r.gold < c.gold) return { ok: false, why: `Needs ${c.gold} gold` };
@@ -215,16 +214,6 @@ function develop(rid, p, kind) {
   const P = S.provinces[p], r = S.realms[rid]; const c = devCost(P, kind), pt = DEV_KIND[kind];
   if (P.owner !== rid || r[pt] < c) return false;
   r[pt] -= c; P.dev[kind]++; return true;
-}
-function advCost(rid, track) {
-  const lvl = S.realms[rid].adv[track];
-  return Math.round((track === 'arcana' ? 35 + 22 * lvl : 160 + 60 * lvl) * (1 - rmod(rid, 'advc')));
-}
-function buyAdvance(rid, track) {
-  const r = S.realms[rid]; if (r.adv[track] >= 10) return false;
-  const c = advCost(rid, track), pt = ADVANCES[track].pts;
-  if (r[pt] < c) return false;
-  r[pt] -= c; r.adv[track]++; return true;
 }
 function stabilityCost(rid) { return 100 + Math.max(0, S.realms[rid].stability) * 60; }
 function raiseStability(rid) {

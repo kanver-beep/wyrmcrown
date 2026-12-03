@@ -46,7 +46,7 @@ function addDread(actor, victim, amount, p) {
     let f = r.id === victim ? 1.5 : clamp(1 - d / 950, 0, 1);
     if (f <= 0) continue;
     if (r.faith === A.faith) f *= 1.2;
-    r.dread[actor] = Math.min(200, (r.dread[actor] || 0) + amount * f * (1 - A.adv.commerce * 0.03));
+    r.dread[actor] = Math.min(200, (r.dread[actor] || 0) + amount * f * (1 - Math.min(0.8, rmod(actor, 'dread'))));
   }
 }
 
@@ -65,16 +65,17 @@ const DIP = {
 };
 function improveRelations(a, b) {
   const A = S.realms[a]; if (A.envoy < DIP.improve.cost) return false;
-  A.envoy -= DIP.improve.cost; addOpinion(b, a, 25 * (1 + A.adv.commerce * 0.05), 'Improved relations', 1.5, 50); return true;
+  A.envoy -= DIP.improve.cost; addOpinion(b, a, 25 * (1 + rmod(a, 'opin')), 'Improved relations', 1.5, 50); return true;
 }
 function giftCost(a) { return Math.max(30, Math.round(Math.abs(S.realms[a].ledger ? S.realms[a].ledger.income : 20) * 3)); }
 function sendGift(a, b) {
   const A = S.realms[a], amt = giftCost(a); if (A.gold < amt) return false;
   A.gold -= amt; S.realms[b].gold += amt; addOpinion(b, a, 30, 'Received gifts', 1.5, 60); return true;
 }
+const claimCost = a => Math.round(DIP.claim.cost * (1 - Math.min(0.6, rmod(a, 'claim'))));
 function fabricateClaim(a, p) {
-  const A = S.realms[a]; if (A.envoy < DIP.claim.cost || A.claims.includes(p)) return false;
-  A.envoy -= DIP.claim.cost; A.claims.push(p); addOpinion(S.provinces[p].owner, a, -20, 'Fabricated claims', 0.5); return true;
+  const A = S.realms[a], c = claimCost(a); if (A.envoy < c || A.claims.includes(p)) return false;
+  A.envoy -= c; A.claims.push(p); addOpinion(S.provinces[p].owner, a, -20, 'Fabricated claims', 0.5); return true;
 }
 function grantAccess(owner, guest) { const O = S.realms[owner]; if (!O.access.includes(guest)) O.access.push(guest); }
 

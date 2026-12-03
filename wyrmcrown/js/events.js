@@ -74,10 +74,10 @@ const EVENTS = [
       { label: 'Send our bravest to meet it', tip: 'Reveals the lair and starts a taming attempt at no cost, with better odds.', eff: (r, c) => { const d = dragonById(c.d); d.known[r.id] = true; d.hp = Math.max(1, d.hp * 0.55); genCandidates(r.id); const cand = r.candidates.map(charById).filter(x => x && x.alive && !x.away).sort((a, b) => b.skill - a.skill)[0]; if (cand) { r.gold += tamingCost(); startTaming(r.id, d, cand.id); } }, ai: 3 },
       { label: 'Drive it away with arrows', eff: r => { r.prestige -= 5; }, ai: 1 } ] },
   { key: 'collegium', title: 'The Collegium\'s Offer', art: 'mage', p: 0.012,
-    cond: r => r.key !== 'orreth' && S.realms.find(x => x.key === 'orreth').alive && opinion(S.realms.find(x => x.key === 'orreth').id, r.id) > 0 && r.adv.arcana < 8,
+    cond: r => r.key !== 'orreth' && S.realms.find(x => x.key === 'orreth').alive && opinion(S.realms.find(x => x.key === 'orreth').id, r.id) > 0 && techCount(r.id, 'aether') < 10,
     text: () => 'An Orrethi magister arrives with a sealed letter: the Collegium will lend instructors to your Arcanum — for a price, and for the right to keep an eye on what your mages learn.',
     opts: [
-      { label: 'Accept (90 gold)', tip: '+1 Arcana', eff: r => { r.gold -= 90; r.adv.arcana++; }, ai: 2 },
+      { label: 'Accept (90 gold)', tip: 'A free Arcana advance', eff: r => { r.gold -= 90; grantTech(r.id, 'aether'); }, ai: 2 },
       { label: 'We will not be spied upon', eff: r => { const o = S.realms.find(x => x.key === 'orreth'); addOpinion(o.id, r.id, -15, 'Refused the Collegium', 0.5); }, ai: 1 } ] },
   { key: 'relic', title: 'A Relic of the Concord', art: 'crown', p: 0.012, cond: () => true,
     text: () => 'Workers clearing an old Skyroad waystation have found a Concord strongbox: tax rolls, a rider\'s saddle-plate, and a map of eyries that no longer exist.',

@@ -110,6 +110,7 @@ function loyaltyParts(c) {
   const rank = charRank(c); P.push([RANKS[rank].name, RANKS[rank].loyal]);
   const law = RIDER_LAWS[riderLaw(r)]; P.push([`Law: ${law.name}`, law.loyal]);
   const doc = doctrineOf(r.id); P.push([`Doctrine: ${doc.short}`, doc.loyal]);
+  if (tmod(r.id, 'loyal')) P.push(['Advances', tmod(r.id, 'loyal')]);
   const ru = charById(r.ruler);
   if (ru) { P.push(["The ruler's diplomacy", (ru.dip - 2) * 3]); if (ru.dragon >= 0) P.push(['The crown rides a dragon too', 8]); }
   P.push(['Prestige', Math.round(clamp(r.prestige, -100, 100) / 10)]);
@@ -327,7 +328,7 @@ function trainRealm(r) {
     if (trainBlock(d)) continue;
     const T = TRAIN[d.training] || TRAIN.light, partner = sparPartner(d);
     const g = T.gain * (partner ? SPAR_GAIN : 1);
-    d.drill = Math.min(100, (d.drill || 0) + g * (1 - (d.drill || 0) / 125));
+    d.drill = Math.min(100, (d.drill || 0) + g * (1 + rmod(d.owner, 'drill')) * (1 - (d.drill || 0) / 125));
     const c = riderOf(d);
     if (c && c.skill < MAX_SKILL) {
       c.xp = (c.xp || 0) + g;

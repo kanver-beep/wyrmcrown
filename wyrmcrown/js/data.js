@@ -40,7 +40,8 @@ const LORE = [
 // [title, icon, bullet points]: short enough to scan, the details live in the tooltips
 const HOW_TO_PLAY = [
   ['The map', 'political', ['<b>Left-click</b> selects a province, army or dragon; <b>right-click</b> sends the selection there.', '<b>Drag</b> a box to select several; <b>Shift+click</b> adds or removes one.', '<b>Right-drag</b> or <b>WASD</b> pans, the wheel zooms, <b>Tab</b> cycles your armies and dragons.', '<b>Space</b> pauses, <b>1–5</b> set the speed. Press <b>?</b> for every key.']],
-  ['Economy', 'gold', ['Provinces yield <b>tax</b>, <b>production</b> and <b>manpower</b>.', 'Your ruler earns <b>Crown</b>, <b>Envoy</b> and <b>Sword</b> points: spend them on development and Advances.', '<b>Aether</b> from emberglass feeds mages and ward-spires.', 'The <b>Investments</b> panel ranks what pays back fastest.']],
+  ['Economy', 'gold', ['Provinces yield <b>tax</b>, <b>production</b> and <b>manpower</b>.', 'Your ruler earns <b>Crown</b>, <b>Envoy</b> and <b>Sword</b> points: spend them on development and on <b>Advances</b> (V).', '<b>Aether</b> from emberglass feeds mages and ward-spires.', 'The <b>Investments</b> panel ranks what pays back fastest.']],
+  ['Advances', 'advances', ['Open the tree with <b>V</b>: five branches, paid in Crown, Envoy, Sword or Aether (Dragonlore in Crown and Sword).', 'An advance needs the ones above it. Many <b>unlock buildings</b> (temples, markets, barracks, walls, ward-spires, eyries) or <b>better units</b> (Men-at-Arms, Knights, Trebuchets, Battle Magi…).', 'Some come in pairs: taking one closes the other.', 'Bought before its year, an advance costs 5% more for every year early.']],
   ['Control', 'flag', ['Every province has <b>Control</b> (0–100). Distance, foreign culture or faith and old loyalties pull it down; temples, walls, troops, stability and a resting <b>dragon</b> push it up.', 'Below <b>50</b> it yields less, below <b>40</b> it raises no troops, below <b>35</b> unrest grows into <b>revolt</b>.', 'Crush a revolt within a year, or the province breaks away.', 'Tools: <b>Enforce Rule</b>, <b>Harsh Measures</b>, a <b>Charter</b>. The Control map mode shows trouble.']],
   ['Seas & fog', 'terrain', ['Armies cross the sea only along dotted <b>sea lanes</b>, slowly. Dragons fly anywhere.', 'You only see what your lands, allies, armies and dragons see. A dragon aloft is the best scout.']],
   ['Armies & war', 'war', ['Recruit infantry, cavalry, siege and <b>mage circles</b> in a province; mages are the only troops that can wound a dragon.', 'Declare war from <b>Diplomacy</b>; battles, sieges and slain dragons raise war score, then dictate peace.', 'Conquest and burning breed <b>Dread</b>: frighten enough realms and they band together.']],
@@ -169,17 +170,17 @@ const TERRAIN_GOODS = {
 };
 
 const BUILDINGS = {
-  walls:    { name: 'Bastion', icon: 'walls', levels: ['Palisade', 'Stone Keep', 'Bastion', 'Citadel'], cost: [60, 150, 300, 520], days: [60, 120, 180, 240], req: [0, 2, 4, 6], reqTrack: 'state',
+  walls:    { name: 'Bastion', icon: 'walls', levels: ['Palisade', 'Stone Keep', 'Bastion', 'Citadel'], cost: [60, 150, 300, 520], days: [60, 120, 180, 240],
               desc: 'Walls stop armies. Level 2+ projects a Zone of Control over neighbouring provinces. Raises garrison and siege time.' },
-  wards:    { name: 'Ward Spire', icon: 'wards', levels: ['Ward Spire', 'Greater Spire', 'Skyfall Spire'], cost: [120, 260, 450], aether: [40, 80, 140], days: [90, 150, 210], req: [1, 3, 6], reqTrack: 'arcana',
+  wards:    { name: 'Ward Spire', icon: 'wards', levels: ['Ward Spire', 'Greater Spire', 'Skyfall Spire'], cost: [120, 260, 450], aether: [40, 80, 140], days: [90, 150, 210],
               desc: 'Wards stop dragons. Weakens dragonfire in this province (and, at lower strength, its neighbours) and wounds dragons that attack here.' },
-  eyrie:    { name: 'Eyrie', icon: 'eyrie', levels: ['Eyrie', 'Great Eyrie'], cost: [200, 420], days: [180, 270], req: [0, 3], reqTrack: 'state',
+  eyrie:    { name: 'Eyrie', icon: 'eyrie', levels: ['Eyrie', 'Great Eyrie'], cost: [200, 420], days: [180, 270],
               desc: 'Houses and heals dragons (2 per level). Stored dragons roused in an eyrie defend the province. Required for the Rite of Kindling and for eggs.' },
-  arcanum:  { name: 'Arcanum', icon: 'arcanum', levels: ['Arcanum'], cost: [150], aether: [20], days: [120], req: [0], reqTrack: 'arcana', desc: 'Mage-college. Allows Mage Circles to be raised here. +0.4 Aether per month.' },
-  market:   { name: 'Market', icon: 'market', levels: ['Market'], cost: [100], days: [90], req: [0], reqTrack: 'commerce', desc: '+50% production income from this province.' },
-  temple:   { name: 'Temple', icon: 'temple', levels: ['Temple'], cost: [80], days: [90], req: [0], reqTrack: 'state', desc: '+40% tax income from this province. +10 control.' },
-  barracks: { name: 'Barracks', icon: 'barracks', levels: ['Barracks'], cost: [90], days: [90], req: [0], reqTrack: 'war', desc: '+50% manpower from this province, +1 force limit, faster recruitment.' },
-  mine:     { name: 'Emberglass Mine', icon: 'mine', levels: ['Emberglass Mine'], cost: [120], days: [120], req: [0], reqTrack: 'arcana', desc: 'Emberglass provinces only. +1.2 Aether per month.' },
+  arcanum:  { name: 'Arcanum', icon: 'arcanum', levels: ['Arcanum', 'High Arcanum'], cost: [150, 320], aether: [20, 60], days: [120, 180], desc: 'Mage-college. Allows Mage Circles to be raised here. +0.4 Aether a month; a High Arcanum +1.0.' },
+  market:   { name: 'Market', icon: 'market', levels: ['Market', 'Guildhall'], cost: [100, 240], days: [90, 150], desc: '+50% production income from this province; a Guildhall +85%.' },
+  temple:   { name: 'Temple', icon: 'temple', levels: ['Temple', 'Cathedral'], cost: [80, 220], days: [90, 150], desc: '+40% tax income from this province and +10 control; a Cathedral +75% and +15.' },
+  barracks: { name: 'Barracks', icon: 'barracks', levels: ['Barracks', 'Drill Yard'], cost: [90, 230], days: [90, 150], desc: '+50% manpower from this province, +1 force limit, faster recruitment; a Drill Yard +80%, +2 and faster still.' },
+  mine:     { name: 'Emberglass Mine', icon: 'mine', levels: ['Emberglass Mine'], cost: [120], days: [120], desc: 'Emberglass provinces only. +1.2 Aether per month.' },
 };
 
 const UNITS = {
@@ -190,12 +191,8 @@ const UNITS = {
            desc: 'One hundred battle-mages. Strong against troops, and massed circles wound dragons and ward the army against dragonfire. Needs an Arcanum.' },
 };
 
-const ADVANCES = {
-  state:    { name: 'Statecraft', pts: 'crown', desc: '+4% tax per level, cheaper buildings, stronger walls unlocked.' },
-  commerce: { name: 'Commerce', pts: 'envoy', desc: '+5% production per level, faster opinion gain, less Dread.' },
-  war:      { name: 'Warcraft', pts: 'sword', desc: '+5% combat damage and +0.15 morale per level, faster sieges.' },
-  arcana:   { name: 'Arcana', pts: 'aether', desc: '+10% mage power and ward strength per level; unlocks ward-spires.' },
-};
+// what each level of temple, market and barracks multiplies (tax, production, manpower)
+const BLD_MULT = { temple: [1, 1.4, 1.75], market: [1, 1.5, 1.85], barracks: [1, 1.5, 1.8] };
 
 const TEMPERS = {
   calm:    { name: 'Calm',    bond: 0.70, tame: 0.40, might: 0.96, hp: 1.06, desc: 'Patient and slow to anger.' },

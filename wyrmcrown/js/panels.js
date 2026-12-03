@@ -6,7 +6,7 @@
 /* ------------------------------------------------------------ actions */
 const ACT = {
   closePanel: () => { UI.panel = null; $('#panel').classList.add('hidden'); },
-  panel: k => { if (k === 'missions') return missionsModal(); if (k === 'riders' || k === 'wyrms') return ridersModal(k === 'wyrms' ? 'world' : null); if (k === 'stats') return statsModal(); if (UI.panel === k) return ACT.closePanel(); UI.panel = k; if (k === 'diplomacy') UI.dipRealm = null; $('#panel').classList.remove('hidden'); renderPanel(); },
+  panel: k => { if (k === 'missions') return missionsModal(); if (k === 'riders' || k === 'wyrms') return ridersModal(k === 'wyrms' ? 'world' : null); if (k === 'stats') return statsModal(); if (k === 'advances') return techModal(); if (UI.panel === k) return ACT.closePanel(); UI.panel = k; if (k === 'diplomacy') UI.dipRealm = null; $('#panel').classList.remove('hidden'); renderPanel(); },
   mode: k => { R.mode = k; R.polDirty = true; },
   speed: d => { S.speed = clamp(S.speed + (d === '+' ? 1 : -1), 1, 5); },
   setSpeed: i => { S.speed = +i; S.paused = false; },
@@ -46,7 +46,6 @@ const ACT = {
   modalOpt: i => { const fn = UI.modalFns[+i]; closeModal(); if (fn) fn(); refreshUI(true); },
   toggleOutliner: () => { UI.olCollapsed = !UI.olCollapsed; renderOutliner(); },
   raiseStab: () => raiseStability(S.player),
-  adv: t => buyAdvance(S.player, t),
   merc: () => { if (hireMercenaries(S.player)) toast('A mercenary company marches to your capital.', 'good'); },
   dipAct: (act, rid) => dipAction(act, +rid),
   peace: wid => peaceModal(S.wars.find(w => w.id === +wid)),
@@ -75,7 +74,6 @@ const PANELS = {
   invest: { title: 'Investments', render: panelInvest },
   military: { title: 'Military', render: panelMilitary },
   diplomacy: { title: 'Diplomacy', render: panelDiplomacy },
-  advances: { title: 'Advances', render: panelAdvances },
   chronicle: { title: 'The Chronicle', render: panelChronicle },
   help: { title: 'How to Rule', render: panelHelp },
 };
@@ -139,13 +137,13 @@ function panelEconomy() {
 /* ranks your provinces by return on investment, using the same formulas as calcLedger */
 function panelInvest() {
   const r = S.realms[S.player];
-  const taxM = 1 + r.stability * 0.05 + r.adv.state * 0.04, prodM = (1 + r.adv.commerce * 0.05) * (r.key === 'merrowgate' ? 1.15 : 1);
+  const taxM = (1 + r.stability * 0.05) * (1 + rmod(r.id, 'tax')), prodM = (1 + rmod(r.id, 'prod')) * (r.key === 'merrowgate' ? 1.15 : 1);
   const ps = realmProvs(r.id).map(p => S.provinces[p]).filter(P => P.controller === r.id && !M.provs[P.id].waste);
   const f = P => ctrlF(P) * devastF(P);
   const g = {
-    tax: P => 0.28 * (P.b.temple ? 1.4 : 1) * f(P) * taxM,
-    prod: P => GOODS[P.good].v * 0.1 * (P.b.market ? 1.5 : 1) * f(P) * prodM,
-    mp: P => 55 * (P.b.barracks ? 1.5 : 1) * f(P),
+    tax: P => 0.28 * BLD_MULT.temple[P.b.temple] * f(P) * taxM,
+    prod: P => GOODS[P.good].v * 0.1 * BLD_MULT.market[P.b.market] * f(P) * prodM,
+    mp: P => 55 * BLD_MULT.barracks[P.b.barracks] * f(P),
   };
   const yrs = m => (m > 1200 ? '100+ yrs' : m >= 24 ? `${fmt1(m / 12)} yrs` : `${Math.round(m)} mo`);
   const note = P => `${P.build ? ' <span class="small dim">⚒</span>' : ''}${ctrlF(P) < 0.99 ? ` <span class="small warn" data-tipf="ctrl:${P.id}">${Math.round(ctrlF(P) * 100)}%</span>` : ''}${P.devastation > 5 ? ' <span class="small bad">ravaged</span>' : ''}`;
@@ -184,7 +182,7 @@ function panelMilitary() {
     + sbox('Manpower', fmtK(r.manpower)) + sbox('Strength', Math.round(realmMilitary(r.id)), '', '', 'Fighting strength of all your armies and dragons.') + '</div>';
   h += `<div class="btnrow" style="margin:-4px 0 14px"><button class="btn sm" data-act="merc" ${r.gold < mercCost(r.id) ? 'disabled' : ''} data-tip="4 infantry and 2 cavalry, ready at once in your capital. No manpower needed, but upkeep is high.">Hire mercenaries · ${mercCost(r.id)} gold</button>${realmMageCircles(r.id) ? `<span class="small violet" style="margin-left:auto;align-self:center">${realmMageCircles(r.id)} mage circle${realmMageCircles(r.id) > 1 ? 's' : ''}</span>` : ''}</div>`;
   const mp = musterProvince(r.id);
-  h += sec('Raise an Army', `<div class="small dim" style="margin-bottom:6px">${mp >= 0 ? `Musters in ${provLink(mp)}.` : ''} Select a province to raise one elsewhere.</div><div class="btnrow">` + ARMY_TEMPLATES.map(tpl => { const c = templateCost(tpl), v = mp >= 0 ? canRecruitTemplate(r.id, mp, tpl) : { ok: false, why: 'No province available' }; return `<button class="btn sm" data-act="rtplAuto:${tpl.key}" ${v.ok ? '' : 'disabled'} data-tip="<h4>${tpl.name}</h4>${Object.entries(tpl.regs).map(([t, k]) => `${k} ${UNITS[t].name}`).join(', ')}<br>${c.gold} gold · ${fmtK(c.men)} men · ${c.days} days${v.ok ? '' : `<div class=bad>${v.why}</div>`}">${tpl.name} · ${c.gold}g</button>`; }).join('') + '</div>');
+  h += sec('Raise an Army', `<div class="small dim" style="margin-bottom:6px">${mp >= 0 ? `Musters in ${provLink(mp)}.` : ''} Select a province to raise one elsewhere.</div><div class="btnrow">` + ARMY_TEMPLATES.map(tpl => { const c = templateCost(tpl), v = mp >= 0 ? canRecruitTemplate(r.id, mp, tpl) : { ok: false, why: 'No province available' }; return `<button class="btn sm" data-act="rtplAuto:${tpl.key}" ${v.ok ? '' : 'disabled'} data-tip="<h4>${tpl.name}</h4>${Object.entries(tpl.regs).map(([t, k]) => `${k} ${unitName(r.id, t)}`).join(', ')}<br>${c.gold} gold · ${fmtK(c.men)} men · ${c.days} days${v.ok ? '' : `<div class=bad>${v.why}</div>`}">${tpl.name} · ${c.gold}g</button>`; }).join('') + '</div>');
   const armies = S.armies.filter(a => a.owner === r.id);
   h += sec('Armies', armies.length ? armies.map(a => `<div class="card clickable" data-act="selArmy:${a.id}:go"><div class="row sp"><b>${esc(a.name)}</b><span>${fmtK(armyMen(a))}</span></div><div class="small dim">${armyStatus(a)}</div>${bar(a.morale / maxMorale(a.owner), 'morale')}</div>`).join('') : '<div class="muted">No armies. Recruit regiments from a province.</div>');
   const ns = neighborsOf(r.id).concat(enemiesOf(r.id)).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => realmMilitary(b) - realmMilitary(a));
@@ -247,7 +245,7 @@ function panelRealm(rid) {
     ${btn('gift', `Send gift (${giftCost(me)} gold)`, !atw && M_.gold >= giftCost(me), '+30 opinion, fading over time.')}
     ${ally ? btn('break', 'Break alliance', !friendlySide(me, rid) || !atw, '', 'danger') : btn('ally', 'Propose alliance', !atw && M_.allies.length < 4, 'They will accept if they like you (opinion 25+) and see value in it.')}
     ${r.access.includes(me) ? '' : btn('access', 'Request military access', !atw, 'Lets your armies march through their lands.')}
-    ${btn('claim', `Fabricate claim (${DIP.claim.cost} Envoy)`, !atw && M_.envoy >= DIP.claim.cost && sharesBorder(me, rid), 'Forge a claim on a bordering province — gives a casus belli.')}
+    ${btn('claim', `Fabricate claim (${claimCost(me)} Envoy)`, !atw && M_.envoy >= claimCost(me) && sharesBorder(me, rid), 'Forge a claim on a bordering province — gives a casus belli.')}
   </div>`);
   if (!atw) h += sec('War', `<p class="small">Casus belli: <b>${cb.name}</b>${cb.key === 'none' ? ' <span class="bad">(−1 stability, Dread with every realm)</span>' : ''}${truce ? ' <span class="bad">— breaking the truce costs 2 stability</span>' : ''}</p>${btn('war', 'Declare war…', !ally && r.alive, '', 'danger')}`);
   else { const w = warBetween(me, rid); if (w && (w.aLead === me || w.dLead === me) && (w.aLead === rid || w.dLead === rid)) h += `<div class="btnrow"><button class="btn primary" data-act="peace:${w.id}">Negotiate peace</button></div>`; }
@@ -267,19 +265,6 @@ function dipAction(act, rid) {
   }
 }
 
-function panelAdvances() {
-  const r = S.realms[S.player];
-  const eff = { state: l => `+${l * 4}% tax, −${l * 3}% building cost`, commerce: l => `+${l * 5}% production, −${l * 3}% Dread`, war: l => `+${l * 5}% damage, +${fmt1(l * 0.15)} morale, +${l * 3}% siege speed`, arcana: l => `+${l * 10}% mage power, +${l * 5}% ward strength` };
-  let h = '<p class="small dim" style="margin-top:0">Bought with your ruler\'s points; Arcana with Aether.</p>';
-  for (const t of ['state', 'commerce', 'war', 'arcana']) {
-    const A = ADVANCES[t], l = r.adv[t], c = advCost(r.id, t), pt = A.pts;
-    const unlocks = Object.entries(BUILDINGS).flatMap(([k, B]) => B.reqTrack === t ? B.req.map((q, i) => [q, B.levels[i]]).filter(x => x[0] === l + 1) : []).map(x => x[1]);
-    h += `<div class="card"><div class="row sp"><b>${A.name}</b><span class="gold" style="font-family:var(--fT)">${l}/10</span></div>${bar(l / 10, 'gold')}
-      <div class="small" style="margin-top:4px">${A.desc}</div><div class="small dim">Now: ${eff[t](l)}</div>${unlocks.length ? `<div class="small violet">Next level unlocks: ${unlocks.join(', ')}</div>` : ''}
-      <div class="btnrow"><button class="btn sm" data-act="adv:${t}" ${l >= 10 || r[pt] < c ? 'disabled' : ''}>Advance (${c} ${{ crown: 'Crown', envoy: 'Envoy', sword: 'Sword', aether: 'Aether' }[pt]})</button></div></div>`;
-  }
-  return h;
-}
 function panelChronicle() {
   const tabs = [['age', 'This Age'], ['lore', 'Lore'], ['realms', 'Realms'], ['log', 'Events']];
   let h = `<div class="tabs">${tabs.map(([k, n]) => `<button class="btn sm ${UI.chronTab === k ? 'on' : ''}" data-act="chronTab:${k}">${n}</button>`).join('')}</div>`;
@@ -446,6 +431,7 @@ function loadGame(key = SAVE_KEY) {
   for (const d of S.dragons) d._ang = null;
   ownershipChanged();
   migrateControl(); // saves from before the control system
+  migrateTech(); // saves from before the tree of advances
   $('#title-screen').classList.add('hidden'); $('#select-screen').classList.add('hidden');
   enterGame();
   toast(`Chronicle loaded: ${dateStr(S.day)}.`, 'good');

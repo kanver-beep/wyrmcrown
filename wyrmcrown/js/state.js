@@ -46,12 +46,14 @@ function charById(id) { return S.chars.find(c => c.id === id); }
 function armyMen(a) { let m = 0; for (const r of a.regs) m += r.men; return m; }
 function armyCount(a, t) { let m = 0; for (const r of a.regs) if (r.t === t) m += r.men; return m; }
 // lasting effects from missions and the story of the age (r.bonuses, see missions.js): the sum for one key
+// a realm's modifiers: lasting bonuses (missions, events) plus its advances (tech.js)
 function rmod(rid, k) {
-  const r = S && S.realms[rid]; if (!r || !r.bonuses) return 0;
-  let s = 0; for (const b of r.bonuses) if (b.e[k] && (!b.until || b.until > S.day)) s += b.e[k];
+  const r = S && S.realms[rid]; if (!r) return 0;
+  let s = r.tech ? tmod(rid, k) : 0;
+  if (r.bonuses) for (const b of r.bonuses) if (b.e[k] && (!b.until || b.until > S.day)) s += b.e[k];
   return s;
 }
-function maxMorale(rid) { const r = S.realms[rid]; if (!r) return 3; return (2.6 + r.adv.war * 0.15 + clamp(r.prestige, -100, 100) / 100 * 0.4) * (1 + rmod(rid, 'morale')); }
+function maxMorale(rid) { const r = S.realms[rid]; if (!r) return 3; return (2.8 + clamp(r.prestige, -100, 100) / 100 * 0.4) * (1 + rmod(rid, 'morale')); }
 function dragonClass(d) { let c = 'hatchling'; for (const a of AGE_CLASSES) if (d.age >= a.min) c = a.key; return c; }
 function dragonClassName(d) { return AGE_CLASSES.find(a => a.key === dragonClass(d)).name; }
 function dragonMight(d) { const t = TEMPERS[d.temper]; return (10 + 90 * (1 - Math.exp(-d.age / 220))) * t.might * (d.mightMod || 1) * Math.max(0.2, 1 + rmod(d.owner, 'might')) * dragonFitness(d); }
@@ -109,8 +111,7 @@ function wardStrength(p, forRealm) {
   // fraction of dragonfire negated, for the realm that holds the ward
   const P = S.provinces[p]; const lvl = wardLevelAt(p); if (lvl <= 0) return 0;
   if (forRealm != null && !friendlySide(P.controller, forRealm)) return 0;
-  const r = S.realms[P.controller]; const arc = r ? r.adv.arcana : 0;
-  return Math.min(0.85, lvl * 0.28 * (1 + arc * 0.05) * (1 + rmod(P.controller, 'ward')));
+  return Math.min(0.85, lvl * 0.28 * (1 + rmod(P.controller, 'ward')));
 }
 
 /* a realm a person decides for: the player's, unless they are only watching (observer mode) */
@@ -154,7 +155,6 @@ function newGame(playerKey) {
       id: i, key: rd.key, name: rd.name, short: rd.short, adj: rd.adj, color: rd.color, her: rd.her, culture: rd.culture, faith: rd.faith, gov: rd.gov,
       capital: M.provs.findIndex(pr => pr.cap === rd.key), alive: true, pers: { ...rd.ai },
       gold: rd.gold, manpower: 0, aether: rd.aether || 25, prestige: 10, stability: 1, crown: 60, envoy: 60, sword: 60,
-      adv: { state: rd.adv[0], commerce: rd.adv[1], war: rd.adv[2], arcana: rd.adv[3] },
       ruler: -1, heir: -1, candidates: [], allies: [], access: [], truces: {}, opMods: {}, dread: {}, claims: [], ledger: null, armyNo: 1,
       wyrmcrown: false, warExh: 0, lastAttack: -9999,
     });
@@ -287,6 +287,7 @@ function newGame(playerKey) {
   S.realms.forEach(r => { r.ai = r.id !== S.player; });
   ownershipChanged();
   initControl(); // every province starts at the control its circumstances give it
+  initTech(); // the advances each realm already knows (tech.js)
   S.realms.forEach(r => { r.ledger = calcLedger(r.id); });
   log(`The chronicle opens: ${dateStr(S.day)}.`, 'world', []);
 }

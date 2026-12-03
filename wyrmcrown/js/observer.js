@@ -9,7 +9,7 @@
 // what a watcher may not do: everything that gives an order or spends a realm's means
 const ORDER_ACTS = ['adv', 'bondModal', 'build', 'charter', 'dAttach', 'dHome', 'dHunt', 'dScorch', 'dSiege', 'dTrain', 'detachDragon', 'detachType', 'dev', 'dig', 'dipAct',
   'disband', 'enforce', 'halt', 'haltSel', 'harsh', 'leaveWar', 'merc', 'merge', 'mergeSel', 'misClaim', 'misSkip', 'peace', 'proclaim', 'raiseStab', 'recruit',
-  'ridBond', 'ridDoc', 'ridFavor', 'ridLaw', 'ridTrain', 'rtpl', 'rtplAuto', 'split', 'storm', 'tameModal', 'unleash'];
+  'ridBond', 'ridDoc', 'tech', 'ridFavor', 'ridLaw', 'ridTrain', 'rtpl', 'rtplAuto', 'split', 'storm', 'tameModal', 'unleash'];
 const observing = () => !!(S && S.observer && UI.screen === 'game');
 for (const k of ORDER_ACTS) {
   const f = ACT[k]; if (!f) continue;

@@ -230,12 +230,12 @@ function sideState(b, i) {
   let inf = 0, cav = 0, siege = 0, mage = 0;
   for (const a of armies) for (const g of a.regs) { if (g.t === 'inf') inf += g.men; else if (g.t === 'cav') cav += g.men; else if (g.t === 'siege') siege += g.men; else mage += g.men; }
   const lead = S.realms[s.realms[0]];
-  const arc = lead ? lead.adv.arcana : 0;
+  const mageP = lead ? rmod(lead.id, 'mage') : 0;
   const circles = mage / 100;
-  let ward = Math.min(0.6, 0.045 * circles * (1 + arc * 0.05));
+  let ward = Math.min(0.6, 0.045 * circles * (1 + (lead ? tmod(lead.id, 'ward') : 0)));
   const P = S.provinces[b.prov];
   if (lead && friendlySide(P.controller, lead.id)) ward = Math.max(ward, wardStrength(b.prov));
-  return { armies, dragons, inf, cav, siege, mage, total: inf + cav + siege + mage, circles, ward, lead, arc };
+  return { armies, dragons, inf, cav, siege, mage, total: inf + cav + siege + mage, circles, ward, lead, mageP };
 }
 
 function battleTick(b) {
@@ -248,14 +248,14 @@ function battleTick(b) {
   const hurt = (d, v) => dragonDmg.set(d.id, (dragonDmg.get(d.id) || 0) + v);
   for (let i = 0; i < 2; i++) {
     const me = st[i], foe = st[1 - i], sd = b.sides[i];
-    const war = me.lead ? me.lead.adv.war : 0;
+    const lid = me.lead ? me.lead.id : -1;
     const terrMod = b.defender === i || b.defender < 0 ? 1 : 1 / terr.def;
-    const mult = (0.55 + sd.dice * 0.1) * (1 + war * 0.05) * terrMod * (1 + (me.lead ? rmod(me.lead.id, 'dmg') : 0));
+    const mult = (0.55 + sd.dice * 0.1) * terrMod * (1 + (me.lead ? rmod(me.lead.id, 'dmg') : 0));
     const foeDr = foe.dragons.slice();
     // ground combat
     if (me.total > 0 && foe.total > 0) {
       const mageGround = foeDr.length ? 0.5 : 1;
-      const power = me.inf + me.cav * (UNITS.cav.atk) + me.siege * UNITS.siege.atk + me.mage * UNITS.mage.atk * (1 + me.arc * 0.1) * mageGround;
+      const power = me.inf * (1 + rmod(lid, 'infAtk')) + me.cav * UNITS.cav.atk * (1 + rmod(lid, 'cavAtk')) + me.siege * UNITS.siege.atk + me.mage * UNITS.mage.atk * (1 + me.mageP) * mageGround;
       casualties[1 - i] += power * 0.021 * mult;
     }
     // dragons
@@ -276,11 +276,12 @@ function battleTick(b) {
     });
     // mages & troops & spires against enemy dragons
     if (foeDr.length) {
-      const magefire = me.circles > 0 ? 5.5 * Math.pow(me.circles, 1.35) * (1 + me.arc * 0.1) : 0;
+      const magefire = me.circles > 0 ? 5.5 * Math.pow(me.circles, 1.35) * (1 + me.mageP) : 0;
       const troops = (me.inf + me.cav) * 0.0007;
+      const bolts = rmod(lid, 'bolt') * (me.siege / UNITS.siege.men) * 2.2; // Dragon-bane Ballistae
       let spire = 0;
-      if (me.lead && friendlySide(S.provinces[b.prov].controller, me.lead.id)) { const wl = wardLevelAt(b.prov); spire = wl * 10 * (1 + me.arc * 0.05); }
-      const tot = magefire + troops + spire;
+      if (me.lead && friendlySide(S.provinces[b.prov].controller, me.lead.id)) { const wl = wardLevelAt(b.prov); spire = wl * 10 * (1 + rmod(me.lead.id, 'ward')); }
+      const tot = (magefire + troops + bolts) * (1 + rmod(lid, 'antiDr')) + spire;
       if (tot > 0) {
         foeDr.forEach((d, k) => hurt(d, tot * (k === 0 ? (foeDr.length > 1 ? 0.6 : 1) : 0.4 / (foeDr.length - 1))));
         if (magefire > 0 && Math.random() < 0.5) R_bolt(b.prov, foeDr[0]);
@@ -290,7 +291,7 @@ function battleTick(b) {
   // apply
   for (let i = 0; i < 2; i++) {
     const s = st[i]; if (s.total <= 0) continue;
-    const cas = Math.min(s.total, casualties[i]);
+    const cas = Math.min(s.total, casualties[i] * (1 - Math.min(0.4, s.lead ? rmod(s.lead.id, 'def') : 0)));
     b.sides[i].loss += cas;
     let mageShare = Math.min(s.mage, mageCas[i]);
     for (const a of s.armies) {
@@ -422,14 +423,13 @@ function dailySieges() {
     if (men >= 800) {
       rate = walls === 0 ? 100 / (6 + provDev(P) * 0.35) : 100 / (25 + 35 * walls);
       let engines = 0, circles = 0; for (const a of bes) for (const g of a.regs) { if (g.t === 'siege') engines++; if (g.t === 'mage') circles++; }
-      rate *= (1 + 0.15 * Math.min(6, engines)) * (1 + Math.min(0.5, circles * 0.05)) * (1 + (L ? L.adv.war * 0.03 : 0));
+      rate *= (1 + 0.15 * Math.min(6, engines)) * (1 + Math.min(0.5, circles * 0.05)) * (1 + (L ? rmod(lead, 'siege') : 0));
       if (P.b.walls >= 3 && S.realms[ctrl] && S.realms[ctrl].key === 'dunmarrow') rate *= 0.8;
     }
     const ws = wardStrength(p, ctrl), wl = wardLevelAt(p);
-    const arcC = S.realms[ctrl] ? S.realms[ctrl].adv.arcana : 0;
     for (const d of drs) {
       rate += dragonMight(d) / 38 * riderMult(d) * doctrineOf(d.owner).dmg * (1 - ws) * (walls === 0 ? 2 : 1);
-      if (wl > 0) { d.hp -= 9 * wl * (1 + arcC * 0.05); if (Math.random() < 0.3) R_bolt(p, d); }
+      if (wl > 0) { d.hp -= 9 * wl * (1 + rmod(ctrl, 'ward')); if (Math.random() < 0.3) R_bolt(p, d); }
       if (d.hp <= 0) { dragonDies(d, ctrl, `struck down by the ward-spires of ${P.name}`); scoreDragonKill(ctrl, d); }
       else if (d.hp < dragonMaxHp(d) * (doctrineOf(d.owner).flee + 0.05)) dragonFlee(d);
     }

@@ -88,7 +88,7 @@ function dailyDragons() {
     d.px = d.x; d.py = d.y;
     const mh = dragonMaxHp(d);
     switch (d.state) {
-      case 'eyrie': d.hp = Math.min(mh, d.hp + mh * 0.009 * (d.training ? 0.5 : 1) * (d.injury ? 0.6 : 1)); break;
+      case 'eyrie': d.hp = Math.min(mh, d.hp + mh * 0.009 * (d.training ? 0.5 : 1) * (d.injury ? 0.6 : 1) * (1 + rmod(d.owner, 'heal'))); break;
       case 'lair': d.hp = Math.min(mh, d.hp + mh * 0.005); wildLairTick(d); break;
       case 'idle': {
         const P = S.provinces[d.prov];
@@ -135,8 +135,7 @@ function scorchTick(d, wild) {
   if (chance(0.07 * (1 - ws))) { const k = ['tax', 'prod', 'mp'].sort((a, b) => P.dev[b] - P.dev[a])[0]; if (P.dev[k] > 1) P.dev[k]--; }
   const vr = S.realms[P.owner]; if (vr) { vr.manpower = Math.max(0, vr.manpower - 60 * (1 - ws)); vr.warExh += 0.05; }
   if (wl > 0) {
-    const arc = S.realms[P.controller] ? S.realms[P.controller].adv.arcana : 0;
-    d.hp -= 9 * wl * (1 + arc * 0.05); if (Math.random() < 0.35) R_bolt(p, d);
+    d.hp -= 9 * wl * (1 + rmod(P.controller, 'ward')); if (Math.random() < 0.35) R_bolt(p, d);
     if (d.hp <= 0) { dragonDies(d, P.controller, `brought down by the ward-spires of ${P.name}`); scoreDragonKill(P.controller, d); return; }
     if (d.hp < dragonMaxHp(d) * (doctrineOf(d.owner).flee + 0.05)) { dragonFlee(d); return; }
   }
