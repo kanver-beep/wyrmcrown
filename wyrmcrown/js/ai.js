@@ -208,6 +208,15 @@ function aiWar(r) {
   }
   if (best && chance(0.08 + r.pers.aggr * 0.14 + want * 0.25)) declareWar(r.id, best[0], best[1]);
 }
+// a winner holds out for land while it can still take more: an army in the field, its own lands free, the war not yet old
+function aiHoldsOut(rid, w, terms) {
+  const r = S.realms[rid], age = S.day - w.start, ws = warScore(w, rid);
+  if (age > 900 || r.warExh >= 8 || ws >= 95) return false;
+  const mySide = w.att.includes(rid) ? w.att : w.def;
+  if (S.provinces.some(P => mySide.includes(P.owner) && !mySide.includes(P.controller) && P.controller !== WILD && atWar(rid, P.controller))) return false;
+  if (!S.armies.some(a => a.owner === rid && !a.retreat && armyMen(a) >= 3000)) return false;
+  return !terms.provs.length || peaceTermsCost(w, terms) < Math.min(100, ws) * 0.6;
+}
 function aiPeace(r) {
   for (const w of S.wars.slice()) {
     if (w.aLead !== r.id && w.dLead !== r.id) continue;
@@ -223,6 +232,7 @@ function aiPeace(r) {
       for (const p of occ) { const t2 = { ...terms, provs: terms.provs.concat(p) }; if (peaceTermsCost(w, t2) <= ws) terms = t2; }
       if (!terms.provs.length) terms.gold = Math.round(Math.min(S.realms[foe].gold * 0.6, ws * 8));
       if (!terms.provs.length && terms.gold < 30) terms = null;
+      if (terms && aiHoldsOut(r.id, w, terms)) terms = null;
     } else if (ws <= -35 && age > 260) {
       const occ = []; for (let p = 0; p < M.P; p++) { const P = S.provinces[p]; if (mySide.includes(P.owner) && foeSide.includes(P.controller)) occ.push(p); }
       terms = { winner: foe, provs: [], gold: 0 };
@@ -237,7 +247,7 @@ function aiPeace(r) {
 }
 function aiAcceptPeace(rid, w, terms) {
   const r = S.realms[rid]; const age = S.day - w.start;
-  if (terms.winner === rid) return true;
+  if (terms.winner === rid) return !aiHoldsOut(rid, w, terms);
   if (terms.winner == null) return warScore(w, rid) < 12 + r.warExh * 1.5 || age > 1800;
   const cost = peaceTermsCost(w, terms); const wsw = warScore(w, terms.winner);
   return cost <= wsw + (age > 1080 ? 10 : 0) + Math.min(15, r.warExh * 1.5);
@@ -247,9 +257,9 @@ function aiAcceptPeace(rid, w, terms) {
 function aiArmy(a) {
   if (a.battle >= 0 || a.retreat) return;
   const r = S.realms[a.owner];
-  // merge idle stacks
+  // merge idle stacks, into the largest
   const here = S.armies.filter(x => x !== a && x.owner === a.owner && x.prov === a.prov && x.next < 0 && x.battle < 0 && !x.retreat && !x.path.length);
-  if (here.length && a.next < 0 && !a.path.length) mergeArmies([a, ...here]);
+  if (here.length && a.next < 0 && !a.path.length) { mergeArmies([a, ...here].sort((x, y) => armyMen(y) - armyMen(x))); if (!S.armies.includes(a)) return; }
   const enemies = enemiesOf(a.owner);
   if (!enemies.length) return aiPeaceArmy(a, r);
   if (a.ai && a.ai.until > S.day && (a.next >= 0 || a.path.length)) return;
@@ -257,8 +267,9 @@ function aiArmy(a) {
   const foeCircles = enemies.reduce((m, e) => m + realmMageCircles(e), 0) / Math.max(1, enemies.length);
   const my = armyStrength(a, foeCircles);
   const myCircles = armyCount(a, 'mage') / 100;
+  const sieging = !!(P.siege && P.siege.armies.includes(a.id) && atWar(a.owner, P.controller));
   // threats & targets
-  let best = null, bs = 0, danger = null, dangerS = 0;
+  let best = null, bs = 0, bestNear = false, danger = null, dangerS = 0;
   const ax = M.provs[a.prov].x, ay = M.provs[a.prov].y;
   for (const e of S.armies) {
     if (!enemies.includes(e.owner) || e.retreat) continue;
@@ -266,7 +277,9 @@ function aiArmy(a) {
     if (dd > 650) continue;
     const es = S.armies.filter(x => x.prov === e.prov && friendlySide(x.owner, e.owner) && !x.retreat).reduce((m, x) => m + armyStrength(x, myCircles), 0);
     if (es > my * 1.25 && dd < 260 && es > dangerS) { danger = e; dangerS = es; }
-    if (my > es * 1.2) { const sc = (es + 1) / (dd / MARCH + 6); if (sc > bs) { bs = sc; best = ep; } }
+    // worth the chase: a real army, one on our own soil, or one close at hand; not every levy that wanders past
+    const onOurs = friendlySide(S.provinces[ep].owner, a.owner), near = dd < 150;
+    if (my > es * 1.2 && (es > my * 0.3 || onOurs || near)) { const sc = (es + 1) / (dd / MARCH + 6) * (onOurs ? 1.5 : 1); if (sc > bs) { bs = sc; best = ep; bestNear = near || (onOurs && es > my * 0.3); } }
   }
   // enemy dragons hunting armies without mages
   if (danger && !(P.siege && P.siege.progress > 70)) {
@@ -276,10 +289,21 @@ function aiArmy(a) {
     else { const forts = realmProvs(a.owner).filter(p => S.provinces[p].b.walls >= 2 && S.provinces[p].controller === a.owner); if (forts.length) tgt = forts.sort((x, y) => Math.hypot(M.provs[x].x - ax, M.provs[x].y - ay) - Math.hypot(M.provs[y].x - ax, M.provs[y].y - ay))[0]; }
     if (tgt !== a.prov && orderMove(a, tgt)) { a.ai = { until: S.day + 12 }; return; }
   }
-  if (best != null && orderMove(a, best)) { a.ai = { until: S.day + 8 }; return; }
-  // keep sieging
-  if (P.siege && P.siege.armies.includes(a.id)) return;
-  if (armyMen(a) < 2500) { if (a.prov !== r.capital) orderMove(a, r.capital); a.ai = { until: S.day + 20 }; return; }
+  // a siege under way is only broken off for a fight close at hand
+  if (best != null && (!sieging || bestNear) && orderMove(a, best)) { a.ai = { until: S.day + 8 }; return; }
+  if (sieging) return;
+  // a small stack joins the main army rather than wander alone
+  if (armyMen(a) < 2500) {
+    const main = S.armies.filter(x => x !== a && x.owner === a.owner && !x.retreat && x.battle < 0 && armyMen(x) >= 2500)
+      .sort((x, y) => Math.hypot(M.provs[x.prov].x - ax, M.provs[x.prov].y - ay) - Math.hypot(M.provs[y.prov].x - ax, M.provs[y.prov].y - ay))[0];
+    if (main && main.prov !== a.prov && orderMove(a, main.prov)) { a.ai = { until: S.day + 10 }; return; }
+    if (!main) { if (a.prov !== r.capital) orderMove(a, r.capital); a.ai = { until: S.day + 20 }; return; }
+  }
+  // standing in a hostile province: besiege it here
+  if (a.next < 0 && atWar(a.owner, P.controller) && P.controller !== WILD && !M.provs[a.prov].waste && armyMen(a) >= 800 && !(lairKnown(a.prov, a.owner) && myCircles < 5)) { a.path = []; a.ai = { until: S.day + 10 }; return; }
+  // keep marching on the target already chosen, while it is still worth taking
+  const keep = a.ai && a.ai.tgt != null ? a.ai.tgt : -1;
+  if (keep >= 0 && (a.next >= 0 || a.path.length) && atWar(a.owner, S.provinces[keep].controller)) { a.ai.until = S.day + 15; return; }
   // pick a siege target
   let tgt = -1, ts = Infinity;
   const own = new Set(realmProvs(a.owner));
@@ -290,10 +314,10 @@ function aiArmy(a) {
     if (lairKnown(p, a.owner) && myCircles < 5) continue;
     const d = Math.hypot(M.provs[p].x - ax, M.provs[p].y - ay); if (d > 900) continue;
     const besieged = Q.siege && Q.siege.armies.some(id => { const x = armyById(id); return x && x.owner === a.owner && x !== a; });
-    const cost = d / MARCH * (1 + Q.b.walls * 0.35) * (besieged ? 2.5 : 1) / (provDev(Q) + 6 + (ours ? 12 : 0) + (S.realms[Q.owner] && S.realms[Q.owner].capital === p ? 8 : 0)) * (1 + wardLevelAt(p) * (a.dragons.length ? 0.5 : 0));
+    const cost = (d / MARCH + 4) * (1 + Q.b.walls * 0.35) * (besieged ? 2.5 : 1) / (provDev(Q) + 6 + (ours ? 12 : 0) + (S.realms[Q.owner] && S.realms[Q.owner].capital === p ? 8 : 0)) * (1 + wardLevelAt(p) * (a.dragons.length ? 0.5 : 0));
     if (cost < ts) { const path = findPath(a.owner, a.prov, p, { speed: armySpeed(a) }); if (path) { ts = cost; tgt = p; } }
   }
-  if (tgt >= 0 && tgt !== a.prov) { orderMove(a, tgt); a.ai = { until: S.day + 25 }; }
+  if (tgt >= 0 && tgt !== a.prov) { orderMove(a, tgt); a.ai = { until: S.day + 15, tgt }; }
 }
 function aiPeaceArmy(a, r) {
   // put down revolts, and stand guard where one is brewing
@@ -310,6 +334,11 @@ function aiPeaceArmy(a, r) {
   if (a.next >= 0 || a.path.length) return;
   const P = S.provinces[a.prov];
   if (P.owner !== a.owner || !friendlySide(P.controller, a.owner)) { orderMove(a, r.capital); return; }
+  // fresh levies march to join the main army, so the realm goes to war with one host and not a swarm
+  if (armyMen(a) < 2500) {
+    const main = S.armies.filter(x => x !== a && x.owner === a.owner && !x.retreat && x.next < 0 && !x.path.length && armyMen(x) >= 2500).sort((x, y) => armyMen(y) - armyMen(x))[0];
+    if (main && main.prov !== a.prov && S.provinces[main.prov].owner === a.owner) { orderMove(a, main.prov); return; }
+  }
   // station the main army on the most threatened border
   if (a.prov === r.capital && chance(0.1)) {
     const foes = neighborsOf(a.owner).filter(n => !isAlly(a.owner, n)).sort((x, y) => realmMilitary(y) - realmMilitary(x));

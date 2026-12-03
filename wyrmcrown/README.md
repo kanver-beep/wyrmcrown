@@ -126,6 +126,8 @@ The world is generated deterministically at start-up, which takes about 2 second
   - A realm needs both kinds of defence.
 - **Diplomacy:** opinion with itemised reasons, alliances and calls to arms, military access, fabricated claims, casus belli, war score, peace negotiation, truces, **Dread** and AI coalitions.
 - **AI:** realms build, recruit (raising mages against dragon threats), bond and tame dragons, form alliances, declare wars, fight sieges and battles, send dragons against poorly-warded armies, and negotiate peace.
+  - At war, AI armies besiege what they march into and break off a siege only for a fight close at hand; they chase real armies and raiders on their own soil, not every levy that wanders past; fresh levies march to join the main host instead of wandering alone.
+  - A winning realm fights on for land rather than settling early for gold: while it has an army in the field, its own lands are free and the war is under two and a half years old, it makes (and accepts) peace only once its occupations are worth most of its war score.
 - **Events and victory:** more than 20 events with illustrated, animated vignettes, plus world events. Dig up the **Wyrmcrown** in the Glassfields, then hold a third of Aurath's development with three bonded dragons to proclaim the **Concord Reborn**. Otherwise the chronicle ends in 1204 AC.
 
 ## Missions and the story of the age
