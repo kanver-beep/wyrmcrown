@@ -48,7 +48,7 @@ function aiEconomy(r) {
   for (const [k, pt] of [['tax', 'crown'], ['prod', 'envoy'], ['mp', 'sword']]) {
     if (r[pt] > 420) { const ps = realmProvs(r.id).filter(p => S.provinces[p].ctrl >= 50 && !S.provinces[p].revolt); if (ps.length) { const best = ps.sort((a, b) => devCost(S.provinces[a], k) - devCost(S.provinces[b], k))[0]; develop(r.id, best, k); } }
   }
-  const reserve = Math.max(60, L.expense * 4) + (inAnyWar(r.id) ? 120 : 0) + (realmRegs(r.id) < forceLimit(r.id) * 0.5 ? 150 : 0);
+  const reserve = Math.max(60, L.expense * 4) + (inAnyWar(r.id) ? 120 : 0) + (realmRegs(r.id) < forceLimit(r.id) * 0.5 ? 150 : 0) + aiMisGold(r);
   if (r.gold < reserve + 60) return;
   const thr = threatLevel(r.id), dth = dragonThreat(r.id);
   let best = null, bs = 0;
@@ -70,6 +70,8 @@ function aiEconomy(r) {
   }
   if (best && bs > 0.4) startBuild(r.id, best[0], best[1]);
 }
+// gold kept back in peacetime for a mission that only lacks a fuller treasury (monthlyMissions sets r._misGold)
+const aiMisGold = r => (inAnyWar(r.id) ? 0 : r._misGold || 0);
 function aiRecruit(r) {
   const fl = forceLimit(r.id), regs = realmRegs(r.id), war = inAnyWar(r.id);
   const L = r.ledger || calcLedger(r.id);
@@ -88,7 +90,7 @@ function aiRecruit(r) {
   }
   let n = regs + queued, guard = 0;
   const cavShare = r.key === 'turvhal' ? 0.55 : 0.2;
-  const floor = regs < fl * 0.5 ? 12 : 30;
+  const floor = regs < fl * 0.5 ? 12 : 30 + aiMisGold(r);
   while (n < target && guard++ < 8 && r.gold > floor + Math.max(0, -L.total * 3) && r.manpower > 1500 && (L.total > -1 || (war && L.total > -L.income * 0.25))) {
     let t = chance(cavShare) ? 'cav' : 'inf';
     if (n > 8 && !S.armies.some(a => a.owner === r.id && a.regs.some(g => g.t === 'siege')) ) t = 'siege';
@@ -123,7 +125,7 @@ function aiCourt(r) {
     }
   }
   // taming
-  if (r.gold > 320 && chance(0.03)) {
+  if (r.gold > 320 + aiMisGold(r) && chance(0.03)) {
     const wild = S.dragons.filter(d => canTame(r.id, d)).sort((a, b) => tameChance(b, { skill: 3 }) - tameChance(a, { skill: 3 }))[0];
     const c = r.candidates.map(charById).find(x => x && x.alive && x.dragon < 0 && !x.away && lawAllows(r, x));
     if (wild && c && tameChance(wild, c) > 0.2) startTaming(r.id, wild, c.id);

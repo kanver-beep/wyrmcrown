@@ -76,7 +76,7 @@ const MG = {
   advAll: n => ({ t: `${n} advances in Statecraft, Commerce, Warcraft and Arcana`, ok: r => ['crown', 'envoy', 'sword', 'aether'].every(b => techCount(r.id, b) >= n), p: r => `lowest ${Math.min(...['crown', 'envoy', 'sword', 'aether'].map(b => techCount(r.id, b)))}` }),
   stab: n => ({ t: `Stability +${n}`, ok: r => r.stability >= n, p: r => (r.stability > 0 ? '+' : '') + r.stability, stabNeed: n }),
   prestige: n => ({ t: `Prestige ${n}`, ok: r => r.prestige >= n, p: r => `${Math.round(r.prestige)}/${n}` }),
-  gold: n => ({ t: `${n} gold in the treasury`, ok: r => r.gold >= n, p: r => `${Math.round(r.gold)}/${n}` }),
+  gold: n => ({ t: `${n} gold in the treasury`, ok: r => r.gold >= n, p: r => `${Math.round(r.gold)}/${n}`, goldNeed: n }),
   aether: n => ({ t: `${n} aether in store`, ok: r => r.aether >= n, p: r => `${Math.round(r.aether)}/${n}` }),
   regs: n => ({ t: `${n} regiments under arms (mages not counted)`, ok: r => realmRegs(r.id) >= n, p: r => `${realmRegs(r.id)}/${n}` }),
   mages: n => ({ t: `${n} mage circles`, ok: r => realmMageCircles(r.id) >= n, p: r => `${realmMageCircles(r.id)}/${n}` }),
@@ -106,6 +106,14 @@ const MG = {
   share: f => ({ t: `${Math.round(f * 100)}% of all the development in Aurath`, ok: r => devShare(r.id) >= f, p: r => `${Math.round(devShare(r.id) * 100)}%` }),
   binding: () => ({ t: 'The Second Binding is complete', ok: () => S.flags.bindingEnded === 'done', lost: () => S.flags.bindingEnded === 'broken', p: () => `${Math.floor(S.flags.binding || 0)}%` }),
   fewDragons: n => ({ t: `No more than ${n} dragons alive in Aurath`, ok: () => livingDragons().length <= n, p: () => `${livingDragons().length} alive` }),
+  year: y => ({ t: `The year ${y} AC has come`, ok: () => curYear() >= y, p: () => `${curYear()} AC` }),
+  loyal: n => {
+    const avg = r => { const rs = realmRiders(r.id).filter(c => c.id !== r.ruler); return rs.length ? Math.round(rs.reduce((s, c) => s + loyalty(c), 0) / rs.length) : null; };
+    return { t: `Your riders' loyalty averages ${n} (the ruler not counted)`, ok: r => avg(r) != null && avg(r) >= n, p: r => (avg(r) == null ? 'no riders' : `${avg(r)}/${n}`) };
+  },
+  law: (k, yrs = 0) => ({ t: () => (yrs ? `${RIDER_LAWS[k].name} has been the law for ${yrs} years` : `The law of the wing is ${RIDER_LAWS[k].name}`), // riders.js loads later
+    ok: r => riderLaw(r) === k && (!yrs || (r.lawChanged != null && S.day - r.lawChanged >= yrs * DPY)),
+    p: r => (riderLaw(r) !== k ? RIDER_LAWS[riderLaw(r)].name : yrs ? `${Math.floor((S.day - (r.lawChanged || S.day)) / DPY)}/${yrs} years` : '✔') }),
   any: (...gs) => ({ t: r => gs.map((g, i) => (i ? lcJoin(gtext(g, r)) : gtext(g, r))).join(', or '), ok: r => gs.some(g => g.ok(r)),
     lost: r => gs.every(g => g.lost && g.lost(r)), prov: r => { for (const g of gs) if (g.prov) { const p = g.prov(r); if (p >= 0) return p; } return -1; } }),
 };
@@ -161,6 +169,10 @@ const MR = {
       if (b === 'walls' || b === 'wards') R.polDirty = true;
     } }),
   adv: (k, n = 1) => ({ t: `${advName(k, n)}, free`, s: `+${n} ${TECH_BRANCHES[ADV_BR[k]].name}`, f: r => { grantTech(r.id, ADV_BR[k], n); } }),
+  // a realm status a stage weaker (riders.js): its next rule, or freedom from it
+  status: (k, to) => ({ t: () => (to > 0 ? `<b>${STATUSES[k].name}</b> weakens: ${STATUSES[k].stages[to].rule}` : `<b>${STATUSES[k].name}</b> is lifted for good`),
+    s: () => (to > 0 ? `${STATUSES[k].name}: weakened` : `${STATUSES[k].name}: lifted`), mod: 1, f: r => lowerStatus(r.id, k, to) }),
+  stabLoss: (n, why) => ({ t: `${why}: −${n} stability`, s: `−${n} stability`, cost: true, f: r => { r.stability = Math.max(-3, r.stability - n); } }),
   army: (regs, name) => ({ t: `${name}: ${regsText(regs)} regiments, raised free in your capital`, s: `${regsCount(regs)} regiments`,
     f: r => { const list = []; for (const [t, n] of Object.entries(regs)) for (let i = 0; i < n; i++) list.push({ t, men: UNITS[t].men }); const a = createArmy(r.id, r.capital, list); a.name = name; } }),
   candidate: () => ({ t: 'A gifted would-be rider joins your court (skill 5)', s: 'Rider',
@@ -182,18 +194,22 @@ const MISSION_TREES = {
     { id: 'grey', x: 0, y: 1, req: ['wings'], t: 'Wake the Old Grey', ic: 'eyrie', d: `Ghaldrun has burned every candidate offered him for a hundred years. Find one he will not burn, or another wing worthy of the Throne.`, g: [MG.wings(4)], w: [MR.candidate(), MR.mod('Kindling Lore', { bond: 0.15, tame: 0.1 }), MR.prestige(20)] },
     { id: 'clutch', x: 0, y: 2, req: ['grey'], t: 'A Clutch in Aurenhall', ic: 'egg', d: `The dragon-keepers swear that a clutch is near, if the Queen gives her dragons room. Build them a second home.`, g: [MG.dragons(5), MG.build('eyrie', 1, 2)], w: [MR.egg(), MR.mod('Dragon-Keepers of Aurenhall', { might: 0.1 }), MR.prestige(20)] },
     { id: 'masters', x: 0, y: 3, req: ['clutch'], t: 'Masters of the Sky', ic: 'dragon', d: `Five riders. No realm since the Concord has flown so many.`, g: [MG.wings(5)], w: [MR.egg(), MR.mod('Concord Wings', { might: 0.2, morale: 0.1 }), MR.prestige(30)] },
-    { id: 'peace', x: 2, y: 0, t: `The Queen's Peace`, ic: 'crown', d: `Ysolde's lords are proud and her treasury prouder. Steady the realm before you stir the world.`, g: [MG.stab(2)], w: [MR.pts(80), MR.mod('Ember Court', { tax: 0.15, crownM: 1 })] },
-    { id: 'treasury', x: 1, y: 1, req: ['peace'], t: 'The Ember Treasury', ic: 'market', d: `The Concord paid for sixty dragons. The Throne struggles with five. Fill the markets.`, g: [MG.dev(280), MG.build('market', 1, 4)], w: [MR.buildN('market', 4), MR.income(12), MR.mod('Concord Mint', { prod: 0.2 })] },
-    { id: 'wards', x: 2, y: 1, req: ['peace'], t: 'Wards against the Collegium', ic: 'wards', d: `Orreth has spent a century learning to kill dragons. Learn to stop its bolts.`, g: [MG.adv('arcana', 3), MG.build('wards', 1, 2)], w: [MR.adv('arcana'), MR.buildN('wards', 3), MR.mod('Spire-Breakers', { ward: 0.25 })] },
-    { id: 'glass', x: 2, y: 2, req: ['wards'], t: 'The Glassfields', ic: 'terrain', d: `Where the Concord died, the Wyrmcrown lies under nine feet of glass. Orreth sits on it like a miser.`, g: [MG.own('glass')], w: [MR.pacify('glass'), MR.aether(200), MR.mod('Keepers of the Glassfields', { aether: 0.3 }), MR.prestige(25)] },
-    { id: 'wyrmcrown', x: 2, y: 3, req: ['glass'], t: 'The Wyrmcrown', ic: 'crown', d: `Dig. The crown of the Concord belongs on a Caldrian head, and every Caldrian knows it.`, g: [MG.crown()], w: [MR.stab(2), MR.mod('Heir of the Concord', { morale: 0.15, dmg: 0.1, envoyM: 2 }), MR.prestige(50)] },
-    { id: 'concord', x: 2, y: 4, req: ['wyrmcrown', 'masters'], fin: 1, t: 'The Concord Reborn', ic: 'crown', d: `Sixty dragons once flew under one banner. Gather enough of Aurath under yours that no one dares to say the Concord is dead.`, g: [MG.share(0.25), MG.wings(4)], w: [MR.mod('The Second Concord', { tax: 0.25, prod: 0.25, dmg: 0.2, might: 0.2, crownM: 2, envoyM: 2, swordM: 2 }), MR.pacify(), MR.egg(), MR.prestige(100)] },
-    { id: 'brenn', x: 4, y: 0, t: 'The Old Friendship', ic: 'diplomacy', d: `Brennmoor has stood beside the Ember Throne for three hundred years. Keep it there.`, g: [MG.ally('brennmoor'), MG.opinion('brennmoor', 130)], w: [MR.army({ inf: 6, cav: 2 }, 'The Brennish Volunteers'), MR.envoy(150), MR.mod('The Old Friendship', { envoyM: 1, fl: 3 })] },
-    { id: 'greenq', x: 3, y: 1, req: ['peace'], t: 'The Greenwood Question', ic: 'war', d: `Sylvaine's woods were Concord land once. The Warden-Queen calls that ancient history. Your lawyers call it a claim.`, g: [MG.regs(24), MG.adv('war', 4)], w: [MR.adv('war'), MR.army({ inf: 4, cav: 2, siege: 1 }, 'The Greenwood Expedition'), MR.sword(100)] },
-    { id: 'greencrown', x: 3, y: 2, req: ['greenq'], t: 'Crown of the Greenwood', ic: 'political', d: `Take Thornhallow. The rangers say a pale young dragon nests nearby, and that she is frightened of fire.`, g: [MG.own('cap:sylvaine')], w: [MR.pacify('sylvaine'), MR.devLands('sylvaine', 2), MR.reveal('elinthe'), MR.mod('Greenwood Timber', { build: 0.2 })] },
-    { id: 'amber', x: 4, y: 1, req: ['brenn'], t: 'Ambervale Remembers', ic: 'flag', d: `The Dukes of Ambervale swore to the Ember Throne and then learned to count. Remind them.`, g: [MG.any(MG.ally('ambervale'), MG.own('cap:ambervale'))], w: [MR.income(12), MR.envoy(100), MR.mod('Saltmarch Tolls', { prod: 0.1, tax: 0.05 })] },
-    { id: 'corsairs', x: 4, y: 2, req: ['amber'], t: 'Smoke the Corsairs', ic: 'fire', d: `Maren Blackwake's corsairs raid the Caldrian coast every summer. Every summer, the Throne looks weaker for it.`, g: [MG.wars(2)], w: [MR.income(12), MR.mod('Lords of the Western Sea', { mp: 0.2, fl: 3 }), MR.prestige(25)], uc: 'brinehold' },
-    { id: 'spire', x: 3, y: 3, req: ['greencrown', 'glass'], t: 'Break the Spire', ic: 'wards', d: `Orreth Spire has never fallen. It has never faced the Ember Throne with its whole heart.`, g: [MG.own('cap:orreth')], w: [MR.pacify('orreth'), MR.adv('arcana', 2), MR.aether(300), MR.mod('Spoils of the Spire', { aether: 0.3, dmg: 0.1 })] },
+    { id: 'peace', x: 3, y: 0, t: `The Queen's Peace`, ic: 'crown', d: `Ysolde's lords are proud and her treasury prouder. Steady the realm before you stir the world.`, g: [MG.stab(2)], w: [MR.pts(80), MR.mod('Ember Court', { tax: 0.15, crownM: 1 })] },
+    { id: 'treasury', x: 2, y: 1, req: ['peace'], t: 'The Ember Treasury', ic: 'market', d: `The Concord paid for sixty dragons. The Throne struggles with five. Fill the markets.`, g: [MG.dev(280), MG.build('market', 1, 4)], w: [MR.buildN('market', 4), MR.income(12), MR.mod('Concord Mint', { prod: 0.2 })] },
+    { id: 'wards', x: 3, y: 1, req: ['peace'], t: 'Wards against the Collegium', ic: 'wards', d: `Orreth has spent a century learning to kill dragons. Learn to stop its bolts.`, g: [MG.adv('arcana', 3), MG.build('wards', 1, 2)], w: [MR.adv('arcana'), MR.buildN('wards', 3), MR.mod('Spire-Breakers', { ward: 0.25 })] },
+    { id: 'glass', x: 3, y: 2, req: ['wards'], t: 'The Glassfields', ic: 'terrain', d: `Where the Concord died, the Wyrmcrown lies under nine feet of glass. Orreth sits on it like a miser.`, g: [MG.own('glass')], w: [MR.pacify('glass'), MR.aether(200), MR.mod('Keepers of the Glassfields', { aether: 0.3 }), MR.prestige(25)] },
+    { id: 'wyrmcrown', x: 3, y: 3, req: ['glass'], t: 'The Wyrmcrown', ic: 'crown', d: `Dig. The crown of the Concord belongs on a Caldrian head, and every Caldrian knows it.`, g: [MG.crown()], w: [MR.stab(2), MR.mod('Heir of the Concord', { morale: 0.15, dmg: 0.1, envoyM: 2 }), MR.prestige(50)] },
+    { id: 'concord', x: 3, y: 4, req: ['wyrmcrown', 'masters'], fin: 1, t: 'The Concord Reborn', ic: 'crown', d: `Sixty dragons once flew under one banner. Gather enough of Aurath under yours that no one dares to say the Concord is dead.`, g: [MG.share(0.25), MG.wings(4)], w: [MR.mod('The Second Concord', { tax: 0.25, prod: 0.25, dmg: 0.2, might: 0.2, crownM: 2, envoyM: 2, swordM: 2 }), MR.pacify(), MR.egg(), MR.prestige(100)] },
+    { id: 'brenn', x: 5, y: 0, t: 'The Old Friendship', ic: 'diplomacy', d: `Brennmoor has stood beside the Ember Throne for three hundred years. Keep it there.`, g: [MG.ally('brennmoor'), MG.opinion('brennmoor', 130)], w: [MR.army({ inf: 6, cav: 2 }, 'The Brennish Volunteers'), MR.envoy(150), MR.mod('The Old Friendship', { envoyM: 1, fl: 3 })] },
+    { id: 'greenq', x: 4, y: 1, req: ['peace'], t: 'The Greenwood Question', ic: 'war', d: `Sylvaine's woods were Concord land once. The Warden-Queen calls that ancient history. Your lawyers call it a claim.`, g: [MG.regs(24), MG.adv('war', 4)], w: [MR.adv('war'), MR.army({ inf: 4, cav: 2, siege: 1 }, 'The Greenwood Expedition'), MR.sword(100)] },
+    { id: 'greencrown', x: 4, y: 2, req: ['greenq'], t: 'Crown of the Greenwood', ic: 'political', d: `Take Thornhallow. The rangers say a pale young dragon nests nearby, and that she is frightened of fire.`, g: [MG.own('cap:sylvaine')], w: [MR.pacify('sylvaine'), MR.devLands('sylvaine', 2), MR.reveal('elinthe'), MR.mod('Greenwood Timber', { build: 0.2 })] },
+    { id: 'amber', x: 5, y: 1, req: ['brenn'], t: 'Ambervale Remembers', ic: 'flag', d: `The Dukes of Ambervale swore to the Ember Throne and then learned to count. Remind them.`, g: [MG.any(MG.ally('ambervale'), MG.own('cap:ambervale'))], w: [MR.income(12), MR.envoy(100), MR.mod('Saltmarch Tolls', { prod: 0.1, tax: 0.05 })] },
+    { id: 'corsairs', x: 5, y: 2, req: ['amber'], t: 'Smoke the Corsairs', ic: 'fire', d: `Maren Blackwake's corsairs raid the Caldrian coast every summer. Every summer, the Throne looks weaker for it.`, g: [MG.wars(2)], w: [MR.income(12), MR.mod('Lords of the Western Sea', { mp: 0.2, fl: 3 }), MR.prestige(25)], uc: 'brinehold' },
+    { id: 'spire', x: 4, y: 3, req: ['greencrown', 'glass'], t: 'Break the Spire', ic: 'wards', d: `Orreth Spire has never fallen. It has never faced the Ember Throne with its whole heart.`, g: [MG.own('cap:orreth')], w: [MR.pacify('orreth'), MR.adv('arcana', 2), MR.aether(300), MR.mod('Spoils of the Spire', { aether: 0.3, dmg: 0.1 })] },
+    { id: 'oathCount', x: 1, y: 0, t: 'Count the Fallen', ic: 'skull', d: `The Ember Oath was sworn on the pyres of the Red Decade: no Caldrian rider turns from a fight. Before the Throne may ask its riders to live, it must show the realm that it can win without burning them.`, g: [MG.year(1112), MG.stab(2), MG.prestige(40), MG.wars(1)], w: [MR.status('emberOath', 1), MR.stabLoss(1, 'The old riders call it cowardice')] },
+    { id: 'oathUnsay', x: 1, y: 1, req: ['oathCount'], t: 'Unsay the Ember Oath', ic: 'fire', d: `Only a ruler who has outdone the oath-takers may unsay their oath. Win as the Red Decade never could, with a full wing still flying, and let the Throne's riders come home.`, g: [MG.year(1125), MG.stab(3), MG.prestige(70), MG.wings(4), MG.wars(3)], w: [MR.status('emberOath', 0), MR.prestige(20), MR.stabLoss(1, 'The last oath-takers walk out of court')] },
+    { id: 'oldHouses', x: 1, y: 2, t: 'The Old Houses Return', ic: 'political', d: `The Open Kindling put smiths' sons and shepherds' daughters on dragons. They owe the Throne nothing, and the great houses that once rode want their right back. Win the houses, and the law may begin to narrow.`, g: [MG.year(1110), MG.stab(2), MG.loyal(50), MG.gold(300)], w: [MR.status('openKindling', 1), MR.crown(80)] },
+    { id: 'emberBlood', x: 1, y: 3, req: ['oldHouses'], t: 'Blood of the Ember Throne', ic: 'crown', d: `The first riders of the Concord were all of the royal blood. Rule eight years under the Right of the Nobility, keep the riders loyal, and the court will let the Rite close to all but the Throne's own kin.`, g: [MG.law('noble', 8), MG.loyal(55), MG.prestige(50), MG.stab(2)], w: [MR.status('openKindling', 0), MR.prestige(15)] },
   ] },
 
   orreth: { name: 'The Veiled Collegium', intro: `The archmagisters have no riders, and want none. They have more mage-circles than the rest of Aurath together, and a long memory of what dragons did to the world.`, ms: [
@@ -542,12 +558,17 @@ function monthlyMissions() {
   if (dayToDate(S.day).m % 3 === 0) for (const r of S.realms) {
     if (!r.alive || isHuman(r.id)) continue;
     misState(r);
-    let stabNeed = 0;
+    let stabNeed = 0, goldNeed = 0;
     for (const m of treeOf(r).ms) {
       const s = missionStatus(r, m);
       if (s === 'ready') claimMission(r, m); else if (s === 'lost') skipMission(r, m);
-      else if (s === 'open') for (const g of m.g) if (g.stabNeed) stabNeed = Math.max(stabNeed, g.stabNeed);
+      else if (s === 'open') {
+        for (const g of m.g) if (g.stabNeed) stabNeed = Math.max(stabNeed, g.stabNeed);
+        // only the treasury (and stability, raised above) stands in the way: it saves for it (aiEconomy, aiRecruit hold back)
+        if (m.g.every(g => g.goldNeed || g.stabNeed || goalOk(g, r))) for (const g of m.g) if (g.goldNeed) goldNeed = Math.max(goldNeed, g.goldNeed);
+      }
     }
+    r._misGold = goldNeed;
     // the AI's own upkeep only keeps stability at +1; a mission that asks for more gets its crown points
     if (stabNeed > r.stability && r.stability < 3 && !inAnyWar(r.id) && r.crown >= stabilityCost(r.id) + 20) raiseStability(r.id);
   }
@@ -590,8 +611,13 @@ function missionsModal(focus) {
   showModal({ title: tree.name, cls: 'missions', html: missionsHtml(), opts: [{ label: 'Close', fn: () => {} }], esc: 0 });
   misFitChips();
 }
-/* hide the reward chips that would be cut off at the bottom of a card */
+/* a title too long for its card shrinks a little; then hide the reward chips that would be cut off at the bottom */
 function misFitChips() {
+  for (const c of document.querySelectorAll('#modal .mcard')) {
+    const t = c.querySelector('.mt'), s = c.querySelector('.ms');
+    const cut = () => t.scrollHeight > t.clientHeight + 1 || t.offsetTop + t.offsetHeight > s.offsetTop + 1;
+    for (let f = 0.94; f > 0.75 && cut(); f -= 0.06) t.style.fontSize = `calc(var(--mt) * ${f.toFixed(2)})`;
+  }
   for (const mr of document.querySelectorAll('#modal .mcard .mr')) {
     const lim = mr.offsetTop + mr.clientHeight;
     for (const c of mr.children) c.style.visibility = c.offsetTop + c.offsetHeight > lim + 1 ? 'hidden' : '';
@@ -879,3 +905,5 @@ function ageHtml() {
   h += sec('Chapters', ch.length ? ch.map(c => `<div class="logline"><span class="d">${shortDate(c.d)}</span><b>${esc(c.t)}</b><div class="small">${esc(c.s)}</div></div>`).join('') : '<p class="muted">The story of this age has not yet begun.</p>');
   return h;
 }
+
+ACT.misOpen = id => { if (UI.modalOpen) closeModal(); setTimeout(() => missionsModal(id), UI.modalOpen ? 150 : 0); };

@@ -727,3 +727,20 @@ body.observer #toasts { top: 112px; }
 .tt-tree.narrow .tt-node small { display: none; }
 .tt-tree.narrow .tt-node b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13.5px; line-height: 1.12; }
 .tt-tree.narrow .tt-node .pr { font-size: 15.5px; }
+
+/* ---------- realm statuses (burdens) ---------- */
+.st-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid rgba(160,60,40,.45); border-radius: 7px; background: rgba(80,20,12,.22); margin-bottom: 5px; flex-wrap: wrap; }
+.st-row:hover { border-color: #d0603e; }
+.st-row .ico { width: 20px; height: 20px; flex-shrink: 0; }
+.st-row .nm { font-family: var(--fT); font-size: 14px; letter-spacing: .04em; color: #ffc8b0; }
+.st-row .pips { display: inline-flex; gap: 3px; margin-left: auto; }
+.st-row .pips i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #c0583a; }
+.st-row .pips i.on { background: #d0603e; box-shadow: 0 0 5px rgba(220,90,50,.6); }
+.st-row .sg { font-size: 14px; color: #f0a080; min-width: 60px; text-align: right; }
+.st-row .rl { flex-basis: 100%; font-size: 16px; color: #e8d0b8; padding-left: 28px; }
+.st-box { display: flex; flex-direction: column; gap: 0; margin: 0 0 12px; max-width: 900px; }
+.st-box .st-row { padding: 8px 12px; } .st-box .st-row .nm { font-size: 16px; }
+.rd-tile.locked { position: relative; } .rd-tile.locked::after { content: '🔒'; position: absolute; top: 6px; right: 8px; font-size: 14px; opacity: .85; filter: none; }
+.sel-burdens { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.sel-burdens .chip { display: inline-flex; align-items: center; gap: 4px; }
+.sel-burdens .chip .ico { width: 15px; height: 15px; }

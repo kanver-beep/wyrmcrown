@@ -288,6 +288,7 @@ function newGame(playerKey) {
   ownershipChanged();
   initControl(); // every province starts at the control its circumstances give it
   initTech(); // the advances each realm already knows (tech.js)
+  initStatuses(); // burdens only missions can lift (riders.js)
   S.realms.forEach(r => { r.ledger = calcLedger(r.id); });
   log(`The chronicle opens: ${dateStr(S.day)}.`, 'world', []);
 }

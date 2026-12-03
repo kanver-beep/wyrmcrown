@@ -103,6 +103,7 @@ function panelCourt() {
   const sc = stabilityCost(r.id);
   h += '<div class="sboxes">' + sbox('Stability', signed(r.stability, 0), r.stability > 0 ? 'good' : r.stability < 0 ? 'bad' : '', `<button class="btn sm" data-act="raiseStab" ${r.stability >= 3 || r.crown < sc ? 'disabled' : ''} data-tip="Raise stability by one.">+1 · ${sc} Crown</button>`)
     + sbox('Prestige', Math.round(r.prestige)) + sbox('War exhaustion', fmt1(r.warExh), r.warExh > 5 ? 'bad' : '') + '</div>';
+  const sts = realmStatuses(r.id); if (sts.length) h += sec('Burdens of the Realm', sts.map(k => statusRow(r.id, k)).join('') + '<div class="small dim" style="margin-top:4px">Lifted a stage at a time by missions. Hover for the rules.</div>');
   const ds = realmDragons(r.id), law = RIDER_LAWS[riderLaw(r)], nc = r.candidates.map(charById).filter(c => c && c.alive).length;
   h += sec('Dragons & Riders', (ds.length ? ds.map(d => { const c = riderOf(d), L = c && c.id !== r.ruler ? loyalty(c) : null; return `<div class="listrow clickable" data-act="selDragon:${d.id}:go">${icon('dragon')}<span>${esc(d.name)}</span><span class="dim" style="margin-left:auto">${c ? esc(charName(c)) : '<span class="warn">No rider</span>'}</span>${L != null ? `<b style="color:${loyaltyColor(L)};min-width:24px;text-align:right" data-tip="Loyalty">${Math.round(L)}</b>` : '<span style="min-width:24px"></span>'}</div>`; }).join('') : '<div class="muted">You command no dragons.</div>')
     + `<div class="row sp" style="margin-top:8px"><span class="small dim">${law.name} · <span data-tip="${esc(`<h4>${doctrineOf(r.id).name}</h4>${doctrineOf(r.id).desc}`)}">${doctrineOf(r.id).short}</span> · ${nc} candidate${nc === 1 ? '' : 's'}</span><button class="btn sm" data-act="riders">Riders &amp; law (K)</button></div>`);
@@ -488,7 +489,7 @@ function renderSelect() {
   const ru = charById(r.ruler); const ds = realmDragons(r.id);
   const card = `<div class="scroll"><img class="big-her" src="${heraldryDataURL(r.her, 184, 216)}"><h2>${esc(r.name)}</h2><div class="tagline">${esc(rd.tag)}</div>
     <div class="small dim">${esc(r.gov)} · ${FAITHS[r.faith].name} · ${CULTURES[r.culture].name}</div><div class="small dim">Difficulty: <b>${rd.difficulty}</b></div>
-    <div class="desc">${esc(rd.desc)}</div><div class="sep"></div>
+    <div class="desc">${esc(rd.desc)}</div>${realmStatuses(r.id).length ? `<div class="sel-burdens"><span class="small dim">Burdens:</span>${realmStatuses(r.id).map(k => `<span class="chip bad" data-tip="${esc(`<h4>${STATUSES[k].name}</h4>${STATUSES[k].desc}<div class=warn>${STATUSES[k].stages[statusStage(r.id, k)].rule}</div><div class=dim>Lifted a stage at a time by the realm's missions.</div>`)}">${icon(STATUSES[k].icon)} ${STATUSES[k].name}</span>`).join('')}</div>` : ''}<div class="sep"></div>
     <div class="grid2 small"><div class="kv"><span>Ruler</span><span>${esc(charName(ru))}</span></div><div class="kv"><span>Provinces</span><span>${realmProvs(r.id).length}</span></div>
     <div class="kv"><span>Development</span><span>${realmDev(r.id)}</span></div><div class="kv"><span>Armies</span><span>${fmtK(S.armies.filter(a => a.owner === r.id).reduce((m, a) => m + armyMen(a), 0))}</span></div>
     <div class="kv"><span>Mage circles</span><span>${realmMageCircles(r.id)}</span></div><div class="kv"><span>Treasury</span><span>${r.gold}</span></div>
