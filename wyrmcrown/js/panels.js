@@ -51,6 +51,7 @@ const ACT = {
   dipAct: (act, rid) => dipAction(act, +rid),
   peace: wid => peaceModal(S.wars.find(w => w.id === +wid)),
   leaveWar: wid => { const w = S.wars.find(x => x.id === +wid); if (!w) return; const side = w.att.includes(S.player) ? 'att' : 'def'; w[side] = w[side].filter(x => x !== S.player); for (const e of (side === 'att' ? w.def : w.att)) { S.realms[S.player].truces[e] = S.day + TRUCE_DAYS; S.realms[e].truces[S.player] = S.day + TRUCE_DAYS; } S.realms[S.player].prestige -= 5; for (const P of S.provinces) if (P.controller === S.player && (side === 'att' ? w.def : w.att).includes(P.owner)) P.controller = P.owner; ownershipChanged(); cleanupAfterPeace(); log(`You leave the ${w.name}.`, 'info', [S.player]); },
+  helpOpen: t => { UI.helpOpen = UI.helpOpen === t ? '' : t; renderPanel(); },
   chronTab: k => { UI.chronTab = k; renderPanel(); },
   proclaim: () => { if (concordProgress(S.player).ok) gameOver(true); },
   menu: () => menuModal(),
@@ -89,30 +90,30 @@ function renderPanel() {
 }
 function sec(title, inner) { return `<div class="sec"><h3>${title}</h3>${inner}</div>`; }
 
+const skillChip = (ic, v, t) => `<span class="sk" data-tip="${t}">${icon(ic)}<b>${v}</b></span>`;
 function charCard(c, label) {
   if (!c) return '';
   const d = c.dragon >= 0 ? dragonById(c.dragon) : null;
-  return `<div class="card"><div class="row sp"><b>${esc(charName(c))}</b><span class="small dim">${label} · age ${c.age}</span></div>
-    <div class="statline">${icon('crown')} ${c.adm} ${icon('envoy')} ${c.dip} ${icon('sword')} ${c.mil}${d ? ` · <span class="clickable gold" data-act="selDragon:${d.id}:go">${icon('dragon')} rides ${esc(d.name)}</span>` : ''}</div></div>`;
+  return `<div class="card ccard"><div class="row sp"><span class="nm">${esc(charName(c))}</span><span class="dim">${label}, age ${c.age}</span></div>
+    <div class="row sp" style="margin-top:5px"><span class="sks">${skillChip('crown', c.adm, '<h4>Administration</h4>More Crown points each month.')}${skillChip('envoy', c.dip, '<h4>Diplomacy</h4>More Envoy points each month.')}${skillChip('sword', c.mil, '<h4>Military</h4>More Sword points each month.')}</span>${d ? `<span class="clickable gold" data-act="selDragon:${d.id}:go">${icon('dragon')} rides ${esc(d.name)}</span>` : ''}</div></div>`;
 }
+const sbox = (label, val, cls = '', extra = '', tip = '') => `<div class="sbox"${tip ? ` data-tip="${esc(tip)}"` : ''}><small>${label}</small><b class="${cls}">${val}</b>${extra}</div>`;
 function panelCourt() {
   const r = S.realms[S.player];
-  let h = `<div class="row" style="margin-bottom:8px"><img src="${heraldryDataURL(r.her, 96, 112)}" width="56" height="65"><div><h3 style="color:var(--gold-2);font-size:16px">${esc(r.name)}</h3><div class="muted">${esc(r.gov)} · ${FAITHS[r.faith].name} · ${CULTURES[r.culture].name}</div></div></div>`;
+  let h = `<div class="row" style="margin-bottom:10px"><img src="${heraldryDataURL(r.her, 96, 112)}" width="56" height="65"><div><h3 style="color:var(--gold-2);font-size:18px;line-height:1.2">${esc(r.name)}</h3><div class="muted">${esc(r.gov)} · ${FAITHS[r.faith].name} · ${CULTURES[r.culture].name}</div></div></div>`;
   h += charCard(charById(r.ruler), 'Ruler') + charCard(charById(r.heir), 'Heir');
-  h += sec('Stability & Prestige', `<div class="row sp"><span>Stability <b>${r.stability > 0 ? '+' : ''}${r.stability}</b></span><button class="btn sm" data-act="raiseStab" ${r.stability >= 3 || r.crown < stabilityCost(r.id) ? 'disabled' : ''}>Raise (${stabilityCost(r.id)} Crown)</button></div>
-    <div class="kv"><span>Prestige</span><span>${Math.round(r.prestige)}</span></div><div class="kv"><span>War exhaustion</span><span class="${r.warExh > 5 ? 'bad' : ''}">${fmt1(r.warExh)}</span></div>`);
-  const cands = r.candidates.map(charById).filter(c => c && c.alive);
-  h += sec('Candidates for the Kindling', cands.length ? cands.map(c => `<div class="listrow"><span>${esc(charName(c))}</span><span class="small dim">${RANKS[charRank(c)].name.toLowerCase()}, age ${c.age}</span><span style="margin-left:auto" class="small">skill <b>${c.skill}</b>${c.away ? ' · <i>away</i>' : ''}</span></div>`).join('') : '<div class="muted">None.</div>')
-    + `<div class="small dim">Law of the wing: <b>${RIDER_LAWS[riderLaw(r)].name}</b>. Candidates may face an unbonded dragon in the Rite of Kindling, or set out to tame a wild one. New candidates come forward each year.</div><div class="btnrow"><button class="btn sm" data-act="riders">The Dragonriders (K)…</button></div>`;
-  const riders = realmDragons(r.id);
-  h += sec('Dragons of the Realm', riders.length ? riders.map(d => { const c = riderOf(d); const L = c && c.id !== r.ruler ? loyalty(c) : null; return `<div class="listrow clickable" data-act="selDragon:${d.id}:go">${icon('dragon')}<span>${esc(d.name)}</span><span class="small dim" style="margin-left:auto">${c ? esc(charName(c)) : '<span class="warn">unbonded</span>'}${L != null ? ` · <span style="color:${loyaltyColor(L)}">loyalty ${Math.round(L)}</span>` : ''}</span></div>`; }).join('') : '<div class="muted">You command no dragons.</div>');
+  const sc = stabilityCost(r.id);
+  h += '<div class="sboxes">' + sbox('Stability', signed(r.stability, 0), r.stability > 0 ? 'good' : r.stability < 0 ? 'bad' : '', `<button class="btn sm" data-act="raiseStab" ${r.stability >= 3 || r.crown < sc ? 'disabled' : ''} data-tip="Raise stability by one.">+1 · ${sc} Crown</button>`)
+    + sbox('Prestige', Math.round(r.prestige)) + sbox('War exhaustion', fmt1(r.warExh), r.warExh > 5 ? 'bad' : '') + '</div>';
+  const ds = realmDragons(r.id), law = RIDER_LAWS[riderLaw(r)], nc = r.candidates.map(charById).filter(c => c && c.alive).length;
+  h += sec('Dragons & Riders', (ds.length ? ds.map(d => { const c = riderOf(d), L = c && c.id !== r.ruler ? loyalty(c) : null; return `<div class="listrow clickable" data-act="selDragon:${d.id}:go">${icon('dragon')}<span>${esc(d.name)}</span><span class="dim" style="margin-left:auto">${c ? esc(charName(c)) : '<span class="warn">No rider</span>'}</span>${L != null ? `<b style="color:${loyaltyColor(L)};min-width:24px;text-align:right" data-tip="Loyalty">${Math.round(L)}</b>` : '<span style="min-width:24px"></span>'}</div>`; }).join('') : '<div class="muted">You command no dragons.</div>')
+    + `<div class="row sp" style="margin-top:8px"><span class="small dim">${law.name} · ${nc} candidate${nc === 1 ? '' : 's'}</span><button class="btn sm" data-act="riders">Riders &amp; law (K)</button></div>`);
   const cp = concordProgress(r.id), g = glassfields();
-  const ck = b => (b ? '<span class="good">✔</span>' : '<span class="bad">✘</span>');
-  h += sec('The Wyrmcrown', `<p class="small">The lost crown of the Concord lies somewhere beneath ${provLink(g)}. Whoever holds the Glassfields may dig for it.</p>
-    <div class="kv"><span>${ck(cp.crown)} Possess the Wyrmcrown</span><span>${S.flags.crownFound != null ? 'Found by ' + esc(realmName(S.flags.crownFound)) : 'Lost'}</span></div>
-    <div class="kv"><span>${ck(cp.share >= 0.33)} Hold a third of Aurath's wealth</span><span>${Math.round(cp.share * 100)}% / 33%</span></div>
-    <div class="kv"><span>${ck(cp.wings >= 3)} Command three bonded dragons</span><span>${cp.wings} / 3</span></div>
-    <div class="btnrow">${canDigCrown(r.id) ? '<button class="btn sm" data-act="dig">Dig in the Glassfields (100 gold)</button>' : ''}<button class="btn primary" data-act="proclaim" ${cp.ok ? '' : 'disabled'}>Proclaim the Concord Reborn</button></div>`);
+  const ck = b => (b ? '<span class="good">✔</span>' : '<span class="dim">✘</span>');
+  h += sec('The Wyrmcrown', `<div class="kv"><span>${ck(cp.crown)} The Wyrmcrown</span><span>${S.flags.crownFound != null ? 'Found by ' + esc(realmName(S.flags.crownFound)) : `Lost beneath ${provLink(g)}`}</span></div>
+    <div class="kv"><span>${ck(cp.share >= 0.33)} A third of Aurath's wealth</span><span>${Math.round(cp.share * 100)}% / 33%</span></div>
+    <div class="kv"><span>${ck(cp.wings >= 3)} Three bonded dragons</span><span>${cp.wings} / 3</span></div>
+    <div class="btnrow">${canDigCrown(r.id) ? '<button class="btn sm" data-act="dig">Dig in the Glassfields (100 gold)</button>' : ''}<button class="btn sm primary" data-act="proclaim" ${cp.ok ? '' : 'disabled'}>Proclaim the Concord Reborn</button></div>`);
   // the provinces slipping from your grip, worst first
   const rest = realmProvs(r.id).map(p => S.provinces[p]).filter(P => P.revolt || P.rebels > 0 || P.ctrl < 50)
     .sort((a, b) => (b.revolt ? 1000 : 0) + (b.rebels || 0) - (a.revolt ? 1000 : 0) - (a.rebels || 0) || a.ctrl - b.ctrl);
@@ -120,17 +121,19 @@ function panelCourt() {
     const st = P.revolt ? `<span class="bad">Revolt · ${revoltMonthsLeft(P)} mo</span>` : P.rebels > 0 ? `<span class="${P.rebels >= 60 ? 'bad' : 'warn'}">Unrest ${Math.round(P.rebels)}%</span>` : '';
     const v = canEnforce(r.id, P.id);
     return `<div class="listrow"><span>${provLink(P.id)}</span><span class="small" data-tipf="ctrl:${P.id}" style="margin-left:6px">${ctrlBadge({ ctrl: P.ctrl })}</span><span class="small" style="margin-left:auto">${st}</span>${P.revolt ? '' : `<button class="btn sm" data-act="enforce:${P.id}" ${v.ok ? '' : 'disabled'} data-tip="<h4>Enforce Rule</h4>+20 control at once, −30 unrest. Once a year.${v.ok ? '' : `<div class=bad>${esc(v.why)}</div>`}">Enforce ${enforceCost(P)}</button>`}</div>`;
-  }).join('') + '<div class="small dim">Below 50 control a province yields less, below 40 it raises no troops, below 35 unrest gathers toward revolt. Hover a control value for its causes.</div>');
+  }).join('') + '<div class="small dim" style="margin-top:4px">Below 50 control a province yields less; below 35 unrest grows. Hover a control value for its causes.</div>');
   return h;
 }
 function panelEconomy() {
   const r = S.realms[S.player], L = calcLedger(r.id);
   const kv = (k, v, c) => `<div class="kv"><span>${k}</span><span class="${c || ''}">${v}</span></div>`;
-  let h = sec('Monthly Ledger', kv('Taxes', '+' + fmt1(L.tax), 'good') + kv('Production', '+' + fmt1(L.prod), 'good') + kv('Army upkeep', '−' + fmt1(L.armyUp), 'bad') + kv('Fortifications', '−' + fmt1(L.fortUp), 'bad') + kv('Dragon upkeep', '−' + fmt1(L.dragonUp), 'bad') + (L.trainUp ? kv('Dragon training', '−' + fmt1(L.trainUp), 'bad') : '') + (L.interest ? kv('Interest on debt', '−' + fmt1(L.interest), 'bad') : '') + '<div class="sep"></div>' + kv('<b>Balance</b>', signed(L.total), L.total >= 0 ? 'good' : 'bad'));
-  h += sec('Aether', kv('Emberglass, arcana & mines', '+' + fmt1(L.aeIn), 'good') + kv('Ward-spires', '−' + fmt1(L.wardAe), 'bad') + kv('Mage circles', '−' + fmt1(L.mageAe), 'bad') + kv('<b>Balance</b>', signed(L.aeTotal), L.aeTotal >= 0 ? 'good' : 'bad'));
-  h += sec('Manpower', kv('Available', fmtK(r.manpower)) + kv('Maximum', fmtK(maxManpower(r.id))) + kv('Recovery', '+' + fmtK(L.mpIn) + '/month', 'good'));
+  let h = '<div class="sboxes">' + sbox('Treasury', Math.round(r.gold), r.gold < 0 ? 'bad' : '', '', 'Gold in the treasury.') + sbox('Balance', signed(L.total), L.total >= 0 ? 'good' : 'bad', '<small class="u">a month</small>') + sbox('Aether', signed(L.aeTotal), L.aeTotal >= 0 ? 'violet' : 'bad', '<small class="u">a month</small>') + '</div>';
+  h += sec('Monthly Ledger', kv('Taxes', '+' + fmt1(L.tax), 'good') + kv('Production', '+' + fmt1(L.prod), 'good') + kv('Army upkeep', '−' + fmt1(L.armyUp), 'bad') + kv('Fortifications', '−' + fmt1(L.fortUp), 'bad') + kv('Dragon upkeep', '−' + fmt1(L.dragonUp), 'bad') + (L.trainUp ? kv('Dragon training', '−' + fmt1(L.trainUp), 'bad') : '') + (L.interest ? kv('Interest on debt', '−' + fmt1(L.interest), 'bad') : '') + '<div class="sep"></div>' + kv('<b>Balance</b>', `<b class="${L.total >= 0 ? 'good' : 'bad'}">${signed(L.total)}</b>`));
+  h += sec('Aether', kv('Emberglass, arcana & mines', '+' + fmt1(L.aeIn), 'good') + (L.wardAe >= 0.05 ? kv('Ward-spires', '−' + fmt1(L.wardAe), 'bad') : '') + (L.mageAe >= 0.05 ? kv('Mage circles', '−' + fmt1(L.mageAe), 'bad') : ''));
+  h += sec('Manpower', kv('Available', `${fmtK(r.manpower)} <span class="dim">of ${fmtK(maxManpower(r.id))}</span>`) + kv('Recovery', '+' + fmtK(L.mpIn) + ' a month', 'good'));
   const ps = realmProvs(r.id).slice().sort((a, b) => provDev(S.provinces[b]) - provDev(S.provinces[a]));
-  h += sec(`Provinces (${ps.length}) — development ${realmDev(r.id)}`, ps.map(p => { const P = S.provinces[p]; return `<div class="listrow clickable" data-act="goProv:${p}"><span>${esc(P.name)}</span><span class="small dim">${GOODS[P.good].name}</span><span style="margin-left:auto" class="small">${P.dev.tax}/${P.dev.prod}/${P.dev.mp}</span>${P.build ? ' ⚒' : ''}${P.controller !== P.owner ? ' <span class="tag war">occ.</span>' : ''}</div>`; }).join(''));
+  h += sec(`Provinces (${ps.length}) · development ${realmDev(r.id)}`, `<table class="ptab"><thead><tr><th>Province</th><th>Goods</th><th class="n" data-tip="Tax development">Tax</th><th class="n" data-tip="Production development">Prod</th><th class="n" data-tip="Manpower development">Men</th></tr></thead><tbody>`
+    + ps.map(p => { const P = S.provinces[p]; return `<tr class="clickable" data-act="goProv:${p}"><td>${esc(P.name)}${P.build ? ' <span class="dim">⚒</span>' : ''}${P.controller !== P.owner ? ' <span class="tag war">occupied</span>' : ''}</td><td class="dim">${GOODS[P.good].name}</td><td class="n">${P.dev.tax}</td><td class="n">${P.dev.prod}</td><td class="n">${P.dev.mp}</td></tr>`; }).join('') + '</tbody></table>');
   return h;
 }
 /* ranks your provinces by return on investment, using the same formulas as calcLedger */
@@ -154,37 +157,39 @@ function panelInvest() {
   }
   for (const x of bl) { x.cost = buildCost(r.id, x.k, 0).gold; x.pay = x.gain > 0 ? x.cost / x.gain : 1e9; }
   bl.sort((a, b) => a.pay - b.pay);
-  const bRow = x => { const v = canBuild(r.id, x.P.id, x.k); return `<div class="listrow">${icon(BUILDINGS[x.k].icon)}<span class="clickable" data-act="goProv:${x.P.id}">${esc(x.P.name)}</span>${note(x.P)}<span class="small dim" style="margin-left:auto" data-tip="Extra gold per month · time to pay back the cost">+${fmt1(x.gain)}/mo · ${yrs(x.pay)}</span><button class="btn sm" data-act="build:${x.P.id}:${x.k}" ${v.ok ? '' : `disabled data-tip="${esc(v.why)}"`}>${BUILDINGS[x.k].name} ${x.cost}g</button></div>`; };
-  let h = `<p class="small dim">Your provinces ranked by return. Gains already include your stability, advances, control and devastation. Click a name to go there.</p>`;
+  const irow = (ic, P, gain, sub, btn) => `<div class="irow">${icon(ic)}<span class="nm"><span class="clickable" data-act="goProv:${P.id}">${esc(P.name)}</span>${note(P)}</span><span class="gn">${gain}${sub ? `<small>${sub}</small>` : ''}</span>${btn}</div>`;
+  const bRow = x => { const v = canBuild(r.id, x.P.id, x.k); return irow(BUILDINGS[x.k].icon, x.P, `+${fmt1(x.gain)} gold`, `pays back in ${yrs(x.pay)}`, `<button class="btn sm" data-act="build:${x.P.id}:${x.k}" ${v.ok ? '' : `disabled data-tip="${esc(v.why)}"`}>${BUILDINGS[x.k].name} · ${x.cost}g</button>`); };
+  let h = `<p class="small dim" style="margin-top:0">Best returns first, a month. Gains include stability, advances, control and devastation.</p>`;
   h += sec('Best Buildings (gold)', bl.slice(0, 10).map(bRow).join('') || '<div class="muted">Every temple and market is built.</div>');
   const extra = [];
   for (const P of ps) {
-    if (M.provs[P.id].emberglass && !P.b.mine) extra.push(`<div class="listrow">${icon('mine')}<span class="clickable" data-act="goProv:${P.id}">${esc(P.name)}</span>${note(P)}<span class="small violet" style="margin-left:auto">+1.2 aether/mo</span><button class="btn sm" data-act="build:${P.id}:mine" ${canBuild(r.id, P.id, 'mine').ok ? '' : 'disabled'}>Mine ${buildCost(r.id, 'mine', 0).gold}g</button></div>`);
+    if (M.provs[P.id].emberglass && !P.b.mine) extra.push(irow('mine', P, '<span class="violet">+1.2 aether</span>', '', `<button class="btn sm" data-act="build:${P.id}:mine" ${canBuild(r.id, P.id, 'mine').ok ? '' : 'disabled'}>Mine · ${buildCost(r.id, 'mine', 0).gold}g</button>`));
   }
   const bar2 = ps.filter(P => !P.b.barracks).map(P => ({ P, gain: P.dev.mp * 55 * 0.5 * f(P) })).sort((a, b) => b.gain - a.gain).slice(0, 4);
-  for (const x of bar2) extra.push(`<div class="listrow">${icon('barracks')}<span class="clickable" data-act="goProv:${x.P.id}">${esc(x.P.name)}</span>${note(x.P)}<span class="small dim" style="margin-left:auto">+${Math.round(x.gain)} men/mo, +1 limit</span><button class="btn sm" data-act="build:${x.P.id}:barracks" ${canBuild(r.id, x.P.id, 'barracks').ok ? '' : 'disabled'}>Barracks ${buildCost(r.id, 'barracks', 0).gold}g</button></div>`);
+  for (const x of bar2) extra.push(irow('barracks', x.P, `+${Math.round(x.gain)} men`, '+1 force limit', `<button class="btn sm" data-act="build:${x.P.id}:barracks" ${canBuild(r.id, x.P.id, 'barracks').ok ? '' : 'disabled'}>Barracks · ${buildCost(r.id, 'barracks', 0).gold}g</button>`));
   if (extra.length) h += sec('Aether & Manpower', extra.join(''));
   // development: gain per point spent
   const devSec = (k, title, unit, pts) => {
     const list = ps.map(P => { const c = devCost(P, k); return { P, c, gain: g[k](P), eff: g[k](P) / c }; }).sort((a, b) => b.eff - a.eff).slice(0, 6);
-    return sec(`${title} <span class="small dim">(${r[pts]} ${ADV_PTS_NAME[pts]} points)</span>`, list.map(x => `<div class="listrow"><span class="clickable" data-act="goProv:${x.P.id}">${esc(x.P.name)}</span>${note(x.P)}<span class="small dim" style="margin-left:6px">${x.P.dev[k]}</span><span class="small dim" style="margin-left:auto">+${k === 'mp' ? Math.round(x.gain) : fmt1(x.gain)} ${unit}/mo</span><button class="btn sm" data-act="dev:${x.P.id}:${k}" ${r[pts] < x.c ? 'disabled' : ''}>+1 for ${x.c}</button></div>`).join(''));
+    return sec(`${title} <span class="hpts">${r[pts]} ${ADV_PTS_NAME[pts]}</span>`, list.map(x => irow(DEV_ICON[k], x.P, `+${k === 'mp' ? Math.round(x.gain) : fmt1(x.gain)} ${unit}`, `level ${x.P.dev[k]}`, `<button class="btn sm" data-act="dev:${x.P.id}:${k}" ${r[pts] < x.c ? 'disabled' : ''}>+1 · ${x.c}</button>`)).join(''));
   };
   h += devSec('tax', 'Develop Tax', 'gold', 'crown') + devSec('prod', 'Develop Production', 'gold', 'envoy') + devSec('mp', 'Develop Manpower', 'men', 'sword');
   return h;
 }
 const ADV_PTS_NAME = { crown: 'Crown', envoy: 'Envoy', sword: 'Sword' };
+const DEV_ICON = { tax: 'crown', prod: 'envoy', mp: 'sword' };
 function panelMilitary() {
-  const r = S.realms[S.player];
-  let h = sec('Forces', `<div class="kv"><span>Regiments</span><span>${realmRegs(r.id)} / ${forceLimit(r.id)}</span></div><div class="kv"><span>Mage circles</span><span class="violet">${realmMageCircles(r.id)}</span></div><div class="kv"><span>Manpower</span><span>${fmtK(r.manpower)}</span></div><div class="kv"><span>Overall strength</span><span>${Math.round(realmMilitary(r.id))}</span></div>
-    <div class="btnrow"><button class="btn sm" data-act="merc" ${r.gold < mercCost(r.id) ? 'disabled' : ''} data-tip="4 infantry and 2 cavalry, ready at once in your capital. No manpower needed, but upkeep is high.">Hire mercenaries (${mercCost(r.id)} gold)</button></div>`);
+  const r = S.realms[S.player], regs = realmRegs(r.id), fl = forceLimit(r.id);
+  let h = '<div class="sboxes">' + sbox('Regiments', `${regs}<span class="u"> / ${fl}</span>`, regs > fl ? 'bad' : '', '', regs > fl ? 'Over the force limit: every regiment costs more upkeep.' : 'Regiments and your force limit.')
+    + sbox('Manpower', fmtK(r.manpower)) + sbox('Strength', Math.round(realmMilitary(r.id)), '', '', 'Fighting strength of all your armies and dragons.') + '</div>';
+  h += `<div class="btnrow" style="margin:-4px 0 14px"><button class="btn sm" data-act="merc" ${r.gold < mercCost(r.id) ? 'disabled' : ''} data-tip="4 infantry and 2 cavalry, ready at once in your capital. No manpower needed, but upkeep is high.">Hire mercenaries · ${mercCost(r.id)} gold</button>${realmMageCircles(r.id) ? `<span class="small violet" style="margin-left:auto;align-self:center">${realmMageCircles(r.id)} mage circle${realmMageCircles(r.id) > 1 ? 's' : ''}</span>` : ''}</div>`;
   const mp = musterProvince(r.id);
-  h += sec('Raise an Army', `<div class="small dim" style="margin-bottom:6px">Every regiment trains at the same time and musters as one army${mp >= 0 ? ` in ${provLink(mp)}` : ''}. To raise one elsewhere, select one of your provinces.</div><div class="btnrow">` + ARMY_TEMPLATES.map(tpl => { const c = templateCost(tpl), v = mp >= 0 ? canRecruitTemplate(r.id, mp, tpl) : { ok: false, why: 'No province available' }; return `<button class="btn sm" data-act="rtplAuto:${tpl.key}" ${v.ok ? '' : 'disabled'} data-tip="<h4>${tpl.name}</h4>${Object.entries(tpl.regs).map(([t, k]) => `${k} ${UNITS[t].name}`).join(', ')}<br>${c.gold} gold · ${fmtK(c.men)} men · ${c.days} days${v.ok ? '' : `<div class=bad>${v.why}</div>`}">${tpl.name} <span class="small dim">${c.gold}g</span></button>`; }).join('') + '</div>');
+  h += sec('Raise an Army', `<div class="small dim" style="margin-bottom:6px">${mp >= 0 ? `Musters in ${provLink(mp)}.` : ''} Select a province to raise one elsewhere.</div><div class="btnrow">` + ARMY_TEMPLATES.map(tpl => { const c = templateCost(tpl), v = mp >= 0 ? canRecruitTemplate(r.id, mp, tpl) : { ok: false, why: 'No province available' }; return `<button class="btn sm" data-act="rtplAuto:${tpl.key}" ${v.ok ? '' : 'disabled'} data-tip="<h4>${tpl.name}</h4>${Object.entries(tpl.regs).map(([t, k]) => `${k} ${UNITS[t].name}`).join(', ')}<br>${c.gold} gold · ${fmtK(c.men)} men · ${c.days} days${v.ok ? '' : `<div class=bad>${v.why}</div>`}">${tpl.name} · ${c.gold}g</button>`; }).join('') + '</div>');
   const armies = S.armies.filter(a => a.owner === r.id);
   h += sec('Armies', armies.length ? armies.map(a => `<div class="card clickable" data-act="selArmy:${a.id}:go"><div class="row sp"><b>${esc(a.name)}</b><span>${fmtK(armyMen(a))}</span></div><div class="small dim">${armyStatus(a)}</div>${bar(a.morale / maxMorale(a.owner), 'morale')}</div>`).join('') : '<div class="muted">No armies. Recruit regiments from a province.</div>');
-  const ns = neighborsOf(r.id).concat(enemiesOf(r.id)).filter((v, i, a) => a.indexOf(v) === i);
+  const ns = neighborsOf(r.id).concat(enemiesOf(r.id)).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => realmMilitary(b) - realmMilitary(a));
   const me = realmMilitary(r.id);
-  h += sec('Neighbours\' Strength', ns.map(n => { const s = realmMilitary(n); return `<div class="listrow clickable" data-act="dipRealm:${n}">${herImg(n, 20, 24)}<span>${esc(realmName(n))}</span>${atWar(r.id, n) ? '<span class="tag war">war</span>' : ''}<span style="margin-left:auto" class="${s > me ? 'bad' : 'good'}">${Math.round(s)}</span><span class="small dim">${icon('dragon')}${realmDragons(n).filter(d => d.rider >= 0).length}</span></div>`; }).join(''));
-  h += sec('The Bastion & Ward System', `<p class="small">Walls stop armies; wards stop dragons. A fort with walls 2+ projects a <b>Zone of Control</b>: enemies cannot march between two provinces next to it without first taking it. Ward-spires weaken dragonfire in their province by up to 85% and wound dragons that fight, burn or besiege there; a Greater Spire also shelters every neighbouring province you hold.</p>`);
+  h += sec('Neighbours', `<div class="listrow thead"><span>Realm</span><span style="margin-left:auto">Strength</span><span class="dc">Dragons</span></div>` + ns.map(n => { const s = realmMilitary(n); return `<div class="listrow clickable" data-act="dipRealm:${n}">${herImg(n, 20, 24)}<span>${esc(realmName(n))}</span>${atWar(r.id, n) ? '<span class="tag war">war</span>' : ''}<b style="margin-left:auto" class="${s > me ? 'bad' : 'good'}">${Math.round(s)}</b><span class="dc">${realmDragons(n).filter(d => d.rider >= 0).length}</span></div>`; }).join('') + `<div class="small dim" style="margin-top:4px">Yours: ${Math.round(me)}. Red is stronger than you.</div>`);
   return h;
 }
 function dragonRow(d, showOwner = true) {
@@ -237,7 +242,7 @@ function panelRealm(rid) {
   if (ds.length) h += sec('Their Dragons', ds.map(d => dragonRow(d, false)).join(''));
   const atw = atWar(me, rid), ally = isAlly(me, rid), truce = M_.truces[rid] > S.day;
   const btn = (act, label, ok, tip, cls = '') => `<button class="btn sm ${cls}" data-act="dipAct:${act}:${rid}" ${ok ? '' : 'disabled'} ${tip ? `data-tip="${esc(tip)}"` : ''}>${label}</button>`;
-  h += sec('Diplomacy', `<div class="btnrow">
+  h += sec('Diplomacy', `<div class="btngrid">
     ${btn('improve', `Improve relations (${DIP.improve.cost} Envoy)`, !atw && M_.envoy >= DIP.improve.cost, '+25 opinion, fading over time.')}
     ${btn('gift', `Send gift (${giftCost(me)} gold)`, !atw && M_.gold >= giftCost(me), '+30 opinion, fading over time.')}
     ${ally ? btn('break', 'Break alliance', !friendlySide(me, rid) || !atw, '', 'danger') : btn('ally', 'Propose alliance', !atw && M_.allies.length < 4, 'They will accept if they like you (opinion 25+) and see value in it.')}
@@ -246,7 +251,7 @@ function panelRealm(rid) {
   </div>`);
   if (!atw) h += sec('War', `<p class="small">Casus belli: <b>${cb.name}</b>${cb.key === 'none' ? ' <span class="bad">(−1 stability, Dread with every realm)</span>' : ''}${truce ? ' <span class="bad">— breaking the truce costs 2 stability</span>' : ''}</p>${btn('war', 'Declare war…', !ally && r.alive, '', 'danger')}`);
   else { const w = warBetween(me, rid); if (w && (w.aLead === me || w.dLead === me) && (w.aLead === rid || w.dLead === rid)) h += `<div class="btnrow"><button class="btn primary" data-act="peace:${w.id}">Negotiate peace</button></div>`; }
-  h += `<p class="small dim" style="margin-top:10px"><i>${esc(REALM_DEFS[rid].desc)}</i></p>`;
+  h += `<p class="lore-note">${esc(REALM_DEFS[rid].desc)}</p>`;
   return h;
 }
 function dipAction(act, rid) {
@@ -265,7 +270,7 @@ function dipAction(act, rid) {
 function panelAdvances() {
   const r = S.realms[S.player];
   const eff = { state: l => `+${l * 4}% tax, −${l * 3}% building cost`, commerce: l => `+${l * 5}% production, −${l * 3}% Dread`, war: l => `+${l * 5}% damage, +${fmt1(l * 0.15)} morale, +${l * 3}% siege speed`, arcana: l => `+${l * 10}% mage power, +${l * 5}% ward strength` };
-  let h = '<p class="small dim">Advances are bought with your ruler\'s points — and Arcana with Aether.</p>';
+  let h = '<p class="small dim" style="margin-top:0">Bought with your ruler\'s points; Arcana with Aether.</p>';
   for (const t of ['state', 'commerce', 'war', 'arcana']) {
     const A = ADVANCES[t], l = r.adv[t], c = advCost(r.id, t), pt = A.pts;
     const unlocks = Object.entries(BUILDINGS).flatMap(([k, B]) => B.reqTrack === t ? B.req.map((q, i) => [q, B.levels[i]]).filter(x => x[0] === l + 1) : []).map(x => x[1]);
@@ -284,7 +289,12 @@ function panelChronicle() {
   else h += S.log.slice(0, 160).map(l => `<div class="logline"><span class="d">${shortDate(l.day)}</span><span class="${l.kind === 'bad' ? 'bad' : l.kind === 'good' ? 'good' : l.kind === 'world' ? 'gold' : ''}">${esc(l.text)}</span></div>`).join('');
   return h;
 }
-function panelHelp() { return HOW_TO_PLAY.map(([t, x]) => `<div class="card"><b>${t}</b><p class="small" style="margin:4px 0 0">${x}</p></div>`).join('') + '<p class="small dim">Keys: Space pause · 1–5 speed · WASD/arrows pan · Q/E zoom · Home capital · Esc close · M map mode · F5 quick-save.</p><div class="btnrow"><button class="btn sm" data-act="openKeys">All keyboard shortcuts (?)</button></div>'; }
+const helpList = pts => `<ul class="help-ul">${pts.map(x => `<li>${x}</li>`).join('')}</ul>`;
+function panelHelp() {
+  if (UI.helpOpen == null) UI.helpOpen = 'The map';
+  return HOW_TO_PLAY.map(([t, ic, pts]) => `<div class="help-item ${UI.helpOpen === t ? 'open' : ''}"><div class="help-h clickable" data-act="helpOpen:${esc(t)}">${icon(ic)}<span>${t}</span><span class="help-arrow">${UI.helpOpen === t ? '▾' : '▸'}</span></div>${UI.helpOpen === t ? helpList(pts) : ''}</div>`).join('')
+    + '<div class="btnrow"><button class="btn sm" data-act="openKeys">All keyboard shortcuts (?)</button></div>';
+}
 
 /* ------------------------------------------------------------ modal flows */
 function bondModal(d) {
@@ -293,7 +303,7 @@ function bondModal(d) {
   const death = Math.round((KINDLING_DEATH[d.temper] || 0.07) * 100);
   const role = c => c.id === r.ruler ? 'Your ruler! ' : c.id === r.heir ? 'Your heir. ' : RANKS[charRank(c)].name + '. ';
   showModal({ title: 'The Rite of Kindling', art: 'dragon', artDragon: d.key,
-    html: `<p>${esc(d.name)} ${esc(d.epithet)} waits in the eyrie, eyes like coals. Who will stand before it and offer their blood? If the dragon accepts, a rider is born. Most of those it refuses walk out of the fire scarred but alive; about ${death} in a hundred burn.</p><p class="muted">The rite costs ${RITE_COST} gold. After a refusal ${esc(d.name)} will not sit for another rite for ${RITE_REST} days, and never again for the same candidate. ${d.refusals ? `It has refused ${d.refusals} candidate${d.refusals > 1 ? 's' : ''} before.` : ''} Under ${RIDER_LAWS[riderLaw(r)].name}, only ${RIDER_LAWS[riderLaw(r)].short.toLowerCase()} may come forward.</p>`,
+    html: `<p>${esc(d.name)} ${esc(d.epithet)} waits in the eyrie, eyes like coals. Who will offer their blood? If it accepts, a rider is born. Most it refuses walk out scarred but alive; about ${death} in a hundred burn.</p><p class="muted">${RITE_COST} gold. After a refusal: ${RITE_REST} days before the next rite, and never the same candidate again.${d.refusals ? ` Refused ${d.refusals} before.` : ''} Law: ${RIDER_LAWS[riderLaw(r)].name} (${RIDER_LAWS[riderLaw(r)].short.toLowerCase()}).</p>`,
     opts: people.map(c => ({ label: `${esc(charName(c))} — ${Math.round(bondChance(d, c) * 100)}% chance`, sub: `${role(c)}Skill ${c.skill}, age ${c.age}.`, cls: c.id === r.ruler ? 'danger' : '',
       fn: () => {
         const ok = attemptBond(S.player, d, c.id); if (ok == null) return;
@@ -310,7 +320,7 @@ function tameModal(d) {
   const cp = M.provs[r.capital], lp = M.provs[d.lair]; const days = Math.round(15 + Math.hypot(cp.x - lp.x, cp.y - lp.y) / 14);
   const death = Math.round((TAMING_DEATH[d.temper] || 0.55) * 100);
   showModal({ title: `Taming ${d.name}`, art: 'dragon', artDragon: d.key,
-    html: `<p>To tame a wild dragon, a candidate must walk into its lair alone and survive long enough to be heard. Wounded and younger dragons are easier. If it will not be tamed, about ${death} in a hundred who try it die there. The expedition costs ${tamingCost()} gold and takes about ${days} days.</p><p class="muted">${esc(d.name)}: ${dragonClassName(d)}, ${TEMPERS[d.temper].name.toLowerCase()}, health ${Math.round(d.hp / dragonMaxHp(d) * 100)}%.${d.renegade != null && (charById(d.renegade) || {}).alive ? ' Its renegade rider will not give it up easily: half the usual chance.' : ''}</p>`,
+    html: `<p>A candidate walks into its lair alone and must live long enough to be heard. Wounded and younger dragons are easier. If it refuses, about ${death} in a hundred die there.</p><p class="muted">${tamingCost()} gold · about ${days} days · ${esc(d.name)}: ${dragonClassName(d)}, ${TEMPERS[d.temper].name.toLowerCase()}, health ${Math.round(d.hp / dragonMaxHp(d) * 100)}%.${d.renegade != null && (charById(d.renegade) || {}).alive ? ' Its renegade rider will not give it up easily: half the usual chance.' : ''}</p>`,
     opts: people.map(c => ({ label: `${esc(charName(c))} — ${Math.round(tameChance(d, c) * 100)}% chance`, sub: `${c.id === r.heir ? 'Your heir! ' : RANKS[charRank(c)].name + '. '}Skill ${c.skill}, age ${c.age}.`, fn: () => startTaming(S.player, d, c.id) }))
       .concat([{ label: 'Leave it be', fn: () => {} }]) });
 }
@@ -413,7 +423,7 @@ function loreModal() {
   showModal({ title: 'The Chronicle of Aurath', art: 'maw', wide: true, html: '<div class="lore">' + LORE.map(c => `<h3>${c.title}</h3>${c.text.map(p => `<p>${p}</p>`).join('')}`).join('') + '</div>', opts: [{ label: 'Close the book', fn: () => {} }] });
 }
 function helpModal() {
-  showModal({ title: 'How to Rule', art: 'dragon', wide: true, html: HOW_TO_PLAY.map(([t, x]) => `<p><b>${t}.</b> ${x}</p>`).join(''), opts: [{ label: 'Understood', fn: () => {} }] });
+  showModal({ title: 'How to Rule', art: 'dragon', wide: true, html: '<div class="help-grid">' + HOW_TO_PLAY.map(([t, ic, pts]) => `<div class="help-item open"><div class="help-h">${icon(ic)}<span>${t}</span></div>${helpList(pts)}</div>`).join('') + '</div>', opts: [{ label: 'Understood', fn: () => {} }] });
 }
 
 /* ------------------------------------------------------------ save / load */

@@ -587,6 +587,14 @@ function missionsModal(focus) {
     UI.misSel = first.id;
   }
   showModal({ title: tree.name, cls: 'missions', html: missionsHtml(), opts: [{ label: 'Close', fn: () => {} }], esc: 0 });
+  misFitChips();
+}
+/* hide the reward chips that would be cut off at the bottom of a card */
+function misFitChips() {
+  for (const mr of document.querySelectorAll('#modal .mcard .mr')) {
+    const lim = mr.offsetTop + mr.clientHeight;
+    for (const c of mr.children) c.style.visibility = c.offsetTop + c.offsetHeight > lim + 1 ? 'hidden' : '';
+  }
 }
 function renderMissions() {
   if (!missionsShown()) return;
@@ -596,6 +604,7 @@ function renderMissions() {
   const tr2 = body.querySelector('.mis-tree'); if (tr2) { tr2.scrollTop = st[0]; tr2.scrollLeft = st[1]; }
   const dt2 = body.querySelector('.mis-detail'); if (dt2 && UI.misKeepScroll) dt2.scrollTop = ds;
   UI.misKeepScroll = false;
+  misFitChips();
 }
 function missionsHtml() {
   const r = S.realms[S.player], tree = treeOf(r);
