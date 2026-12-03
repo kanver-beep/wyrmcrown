@@ -188,7 +188,7 @@ function wildLairTick(d) {
       for (let p = 0; p < M.P; p++) {
         const pr = M.provs[p]; if (pr.waste || p === d.lair || p === d.avoid) continue;
         const dd = Math.hypot(pr.x - lp.x, pr.y - lp.y); if (dd > range) continue;
-        const P = S.provinces[p];
+        const P = S.provinces[p]; if (d.spare != null && P.owner === d.spare) continue; // a realm that pays it tithe
         const s = (provDev(P) + 3) * (1 - wardStrength(p) * 1.1) * (1 - dd / range * 0.5) * (P.devastation > 50 ? 0.3 : 1) * randf(0.5, 1.5) * (d.grudge != null && P.owner === d.grudge ? 4 : 1);
         if (s > bs) { bs = s; best = p; }
       }
@@ -213,6 +213,7 @@ function dragonDies(d, killer, how) {
   const left = livingDragons().length;
   const who = owner === WILD ? `${d.name} ${d.epithet}` : `${d.name}, dragon of ${S.realms[owner].short},`;
   log(`${who} is ${how}. Only ${left} dragons remain in Aurath.`, 'world', [owner, killer]);
+  statusDragonDied(d, owner);
   if (S.realms[killer]) { const k = S.realms[killer]; k.prestige = clamp(k.prestige + (owner === WILD ? 18 : 12), -100, 100); k.gold += 150; k.aether += 40; k.dKills = (k.dKills || 0) + 1; d.killer = killer; }
   if (S.realms[owner]) S.realms[owner].prestige = clamp(S.realms[owner].prestige - 15, -100, 100);
   if (isHuman(owner) && typeof showDragonDeath === 'function') showDragonDeath(d, how);
@@ -292,7 +293,17 @@ function tameChance(d, c) {
   return clamp(p, 0.03, 0.85);
 }
 function tamingCost() { return 140; }
+// some wild dragons will not be approached at all, whatever the gold: a reason, or ''
+function tameBlock(rid, d) {
+  if (d.key !== 'elinthe') return '';
+  const r = S.realms[rid]; if (!r) return '';
+  if (r.pactBroken) return 'Elinthe will never come to a realm that broke the Pact of the Wood.';
+  const temples = realmProvs(rid).filter(p => S.provinces[p].b.temple > 0).length, py = Math.floor(peaceYears(r));
+  if (py < 5 || temples < 3) return `Elinthe flees from anyone who comes armed. Only a realm at peace for five years (now ${py}), with three provinces keeping a shrine (now ${temples}), may approach her.`;
+  return '';
+}
 function canTame(rid, d) {
+  if (tameBlock(rid, d)) return false;
   return d.owner === WILD && d.state === 'lair' && d.known[rid] && S.realms[rid].gold >= tamingCost() && !(S.expeditions || []).some(e => e.dragon === d.id);
 }
 function startTaming(rid, d, charId) {
@@ -315,7 +326,7 @@ function resolveTaming(ex) {
   if (chance(tameChance(d, c))) {
     const ren = d.renegade != null ? charById(d.renegade) : null;
     if (ren && ren.alive) charDies(ren, `driven from ${d.name} by ${charName(c)}`);
-    d.renegade = null; d.grudge = null;
+    d.renegade = null; d.grudge = null; d.spare = null;
     d.owner = ex.rid; d.wild = null; d.rider = c.id; c.dragon = d.id; c.role = 'rider'; r.candidates = r.candidates.filter(x => x !== c.id); newRider(c);
     S.realms.forEach((_, k) => { d.known[k] = true; });
     d.state = 'idle'; d.lair = -1; d.home = r.capital;
@@ -400,6 +411,7 @@ function newHeir(r) {
   return newChar(r.id, 'heir', { title: pick(['Prince', 'Princess', 'Heir']), age: randi(4, 24), skill: randi(1, 4), name: pick(cu.first) });
 }
 function succession(r, how) {
+  if (statusSucc(r, how)) return; // e.g. Hrothmark's Allthing elects a rider (statuses.js)
   const old = charById(r.ruler); let h = charById(r.heir);
   if (!h || !h.alive) { h = newHeir(r); r.stability = Math.max(-3, r.stability - 1); }
   h.role = 'ruler'; h.title = rulerTitle(r, h);

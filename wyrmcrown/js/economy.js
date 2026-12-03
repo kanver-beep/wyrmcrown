@@ -103,6 +103,7 @@ function canBuild(rid, p, key) {
   const lvl = P.b[key]; if (lvl >= B.levels.length) return { ok: false, why: 'Fully built' };
   if (key === 'mine' && !M.provs[p].emberglass) return { ok: false, why: 'Needs emberglass' };
   if (B.tech && B.tech[lvl] && !hasTech(rid, B.tech[lvl])) return { ok: false, why: `Needs the advance ${TECH[B.tech[lvl]].name}` };
+  const sb = statusBuildBlock(rid, p, key); if (sb) return { ok: false, why: sb };
   const c = buildCost(rid, key, lvl);
   if (r.gold < c.gold) return { ok: false, why: `Needs ${c.gold} gold` };
   if (r.aether < c.aether) return { ok: false, why: `Needs ${c.aether} aether` };

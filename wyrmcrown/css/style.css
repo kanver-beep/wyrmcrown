@@ -399,6 +399,8 @@ input[type=range] { accent-color: #c89a40; width: 100%; }
 .mis-claim { margin-top: 14px; width: 100%; font-size: 13.5px; padding: 10px; }
 .mis-claim small { display: block; font-family: var(--fB); font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--ink-dim); margin-top: 2px; }
 .mis-note { margin-top: 14px; font-size: 16px; }
+.mis-fork { margin: 6px 0 2px; padding: 6px 9px; border-left: 3px solid #c9a050; background: rgba(120,90,30,.18); font-size: 15px; color: #f0d890; border-radius: 0 5px 5px 0; }
+.mis-fork .clickable { color: var(--gold-2); text-decoration: underline dotted; }
 .mis-mods { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 8px; }
 .mis-mods .chip { cursor: default; font-size: 14px; }
 .mis-grid.narrow { --mt: 13.5px; --ms: 13px; }
@@ -737,6 +739,10 @@ body.observer #toasts { top: 112px; }
 .st-row .pips i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #c0583a; }
 .st-row .pips i.on { background: #d0603e; box-shadow: 0 0 5px rgba(220,90,50,.6); }
 .st-row .sg { font-size: 14px; color: #f0a080; min-width: 60px; text-align: right; }
+/* a blessing (a status embraced for good): green, no pips */
+.st-row.good { border-color: rgba(110,160,70,.5); background: rgba(40,70,20,.25); }
+.st-row.good:hover { border-color: #8cc864; }
+.st-row.good .nm { color: #d8f0b0; } .st-row.good .sg { color: #a8d880; margin-left: auto; }
 .st-row .rl { flex-basis: 100%; font-size: 16px; color: #e8d0b8; padding-left: 28px; }
 .st-box { display: flex; flex-direction: column; gap: 0; margin: 0 0 12px; max-width: 900px; }
 .st-box .st-row { padding: 8px 12px; } .st-box .st-row .nm { font-size: 16px; }

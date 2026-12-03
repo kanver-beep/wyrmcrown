@@ -179,7 +179,11 @@ function makePeace(w, terms) {
   for (const a of w.att) for (const d of w.def) { S.realms[a].truces[d] = S.day + TRUCE_DAYS; S.realms[d].truces[a] = S.day + TRUCE_DAYS; }
   if (winSide) {
     const wl = S.realms[terms.winner]; wl.prestige = clamp(wl.prestige + 10 + (terms.provs || []).length * 2, -100, 100);
-    if ((terms.provs || []).length || terms.gold) wl.warsWon = (wl.warsWon || 0) + 1; // a victory the missions count
+    if ((terms.provs || []).length || terms.gold) { // a victory the missions count, and plunder for a hungry north
+      wl.warsWon = (wl.warsWon || 0) + 1; wl.lastWin = S.day;
+      const lk = S.realms[loserLead].key; wl.beat = wl.beat || {}; wl.beat[lk] = (wl.beat[lk] || 0) + 1;
+    }
+    statusPeace(terms.winner, loserLead);
     S.realms[loserLead].prestige = clamp(S.realms[loserLead].prestige - 10, -100, 100);
   }
   for (const r of all) S.realms[r].warExh = Math.max(0, S.realms[r].warExh - 3);

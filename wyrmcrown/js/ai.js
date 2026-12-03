@@ -107,9 +107,12 @@ function aiRecruit(r) {
 }
 function aiCourt(r) {
   genCandidates(r.id);
+  // a realm whose burdens want its ruler on a dragon (statuses.js) sends a ruler who walks to the Rite, and to the lairs
+  const walker = statusRides(r) && !rulerRides(r) ? charById(r.ruler) : null;
   for (const d of realmDragons(r.id)) {
     if (!canBond(r.id, d)) continue;
     if (d.key === 'calyx' && r.key === 'sael') continue;
+    if (walker && kindlingPeople(r.id, d).includes(walker)) { if (chance(0.4)) attemptBond(r.id, d, walker.id); continue; }
     const cands = kindlingPeople(r.id, d).filter(c => c.id !== r.ruler && c.id !== r.heir);
     if (!cands.length || !chance(0.12)) continue;
     const c = cands.sort((a, b) => b.skill - a.skill)[0];
@@ -125,9 +128,10 @@ function aiCourt(r) {
     }
   }
   // taming
-  if (r.gold > 320 + aiMisGold(r) && chance(0.03)) {
+  const wk = walker && walker.alive && walker.dragon < 0 && !walker.away && !(walker.hurtUntil > S.day) ? walker : null;
+  if (wk ? r.gold > tamingCost() + 60 && chance(0.1) : r.gold > 320 + aiMisGold(r) && chance(0.03)) {
     const wild = S.dragons.filter(d => canTame(r.id, d)).sort((a, b) => tameChance(b, { skill: 3 }) - tameChance(a, { skill: 3 }))[0];
-    const c = r.candidates.map(charById).find(x => x && x.alive && x.dragon < 0 && !x.away && lawAllows(r, x));
+    const c = wk || r.candidates.map(charById).find(x => x && x.alive && x.dragon < 0 && !x.away && lawAllows(r, x));
     if (wild && c && tameChance(wild, c) > 0.2) startTaming(r.id, wild, c.id);
   }
   // in peacetime, riders drill their dragons in the eyrie (hard training for warlike realms)
@@ -187,21 +191,22 @@ function sideStrength(rid, vs) {
   return s;
 }
 function aiWar(r) {
-  if (inAnyWar(r.id) || r.stability < 0 || r.warExh > 5 || S.day - START_DAY < 100) return;
-  if (S.day - r.lastAttack < 540) return;
+  const want = Math.min(1, statusWarWant(r)), hungry = want > 0.6; // a burden that wants a war (Hrothmark's hunger, Turvhal's horde)
+  if (inAnyWar(r.id) || r.stability < (hungry ? -2 : 0) || r.warExh > 5 || S.day - START_DAY < 100) return;
+  if (S.day - r.lastAttack < (hungry ? 300 : 540)) return;
   let best = null, bs = 0;
   for (const t of neighborsOf(r.id)) {
     const T = S.realms[t];
     if (!T.alive || isAlly(r.id, t) || r.truces[t] > S.day) continue;
     const my = sideStrength(r.id, t), their = sideStrength(t, r.id) + 1;
     const ratio = my / their; const op = opinion(r.id, t);
-    if (ratio < 1.55 - r.pers.aggr * 0.45 || op > 15 + r.pers.aggr * 35) continue;
+    if (ratio < 1.55 - r.pers.aggr * 0.45 - want * 0.45 || op > 15 + r.pers.aggr * 35 + want * 40) continue;
     const cb = casusBelli(r.id, t).key;
-    if (cb === 'none' && !(r.pers.aggr > 0.6 || (r.pers.aggr >= 0.45 && ratio > 2.2))) continue;
+    if (cb === 'none' && !(r.pers.aggr > 0.6 || hungry || (r.pers.aggr >= 0.45 && ratio > 2.2))) continue;
     const s = ratio * (cb === 'none' ? 0.6 : 1.4) * (1 - op / 200) * (t === S.player ? 1.1 : 1);
     if (s > bs) { bs = s; best = [t, cb]; }
   }
-  if (best && chance(0.08 + r.pers.aggr * 0.14)) declareWar(r.id, best[0], best[1]);
+  if (best && chance(0.08 + r.pers.aggr * 0.14 + want * 0.25)) declareWar(r.id, best[0], best[1]);
 }
 function aiPeace(r) {
   for (const w of S.wars.slice()) {

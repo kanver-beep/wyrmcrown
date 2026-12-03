@@ -350,6 +350,7 @@ function endBattle(b, winner) {
     for (const id of s.armies) { const a = armyById(id); if (a) a.battle = -1; }
     for (const id of s.dragons) { const d = dragonById(id); if (d && d.state !== 'dead') { d.battle = -1; if (d.state === 'battle') d.state = d.roused ? 'eyrie' : (d.army >= 0 ? 'army' : (d.preBattle && d.preBattle !== 'battle' ? d.preBattle : 'idle')); d.roused = false; } }
   }
+  statusBattle(b, winner); // e.g. Azhadi's Living Sun (statuses.js)
   if (winner < 0) return;
   const W = b.sides[winner], Lz = b.sides[1 - winner];
   // the victors of a fight in the sky do not always come home whole

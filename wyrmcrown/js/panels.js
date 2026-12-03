@@ -433,6 +433,7 @@ function loadGame(key = SAVE_KEY) {
   ownershipChanged();
   migrateControl(); // saves from before the control system
   migrateTech(); // saves from before the tree of advances
+  migrateStatuses(); // saves from before the burdens of Hrothmark, Azhadi, Turvhal, Sylvaine and Ixalmor
   $('#title-screen').classList.add('hidden'); $('#select-screen').classList.add('hidden');
   enterGame();
   toast(`Chronicle loaded: ${dateStr(S.day)}.`, 'good');

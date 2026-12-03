@@ -67,6 +67,7 @@ function monthlyTick() {
   monthlyEconomy(); monthlyControl(); monthlyMilitary(); monthlyDiplomacy(); monthlyEvents();
   try { monthlyStory(); monthlyMissions(); } catch (e) { console.error('missions', e); }
   try { monthlyRiders(); } catch (e) { console.error('riders', e); }
+  try { monthlyStatuses(); } catch (e) { console.error('statuses', e); }
   checkVictoryAI(); autosaveTick();
   UI.panelDirty = true; R.polDirty = R.polDirty || R.mode === 'development' || R.mode === 'diplomacy' || R.mode === 'dragons' || R.mode === 'control';
 }

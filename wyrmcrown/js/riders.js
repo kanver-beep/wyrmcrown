@@ -31,70 +31,6 @@ const DOCTRINES = {
 const DOC_ORDER = ['cautious', 'bold', 'reckless'];
 const DOC_CHANGE_DAYS = 90;
 
-/* ------------------------------------------------------------ realm statuses
-   Burdens a realm starts with that only its own missions can lift, one stage at a time.
-   r.status[key] is the stage (missing: lifted). A stage may limit the battle doctrines (docs)
-   or the laws of the wing (laws) the realm may choose; lift lists the missions, last stage first,
-   and alt any mission that lifts it all at once. */
-const STATUSES = {
-  emberOath: { name: 'The Ember Oath', icon: 'fire', lift: ['oathCount', 'oathWithdraw'], alt: ['oathConquer'],
-    desc: 'On the pyres of the Red Decade the riders of the Ember Throne swore that no Caldrian dragon would ever turn from a fight. The oath binds every rider who has flown since.',
-    stages: [null,
-      { short: 'Loosened', rule: 'Your riders may fight Bold or To the death, never Cautious.', docs: ['bold', 'reckless'] },
-      { short: 'Sworn', rule: 'Your riders must fight To the death. They swore it, so they do not resent it.', docs: ['reckless'], sworn: true }] },
-  openKindling: { name: 'The Open Kindling', icon: 'egg', lift: ['oldHouses', 'emberBlood'],
-    desc: 'So many riders died in the Red Decade that the crown threw the Rite of Kindling open to every soul who would stand before a dragon. The great houses never forgave it, and the new riders owe the Throne nothing.',
-    stages: [null,
-      { short: 'Narrowing', rule: 'The law of the wing may be Any Worthy Soul or the Right of the Nobility, not yet Blood of the Crown.', laws: ['open', 'noble'] },
-      { short: 'Imposed', rule: 'The law of the wing must stay Any Worthy Soul.', laws: ['open'] }] },
-};
-const STATUS_START = { caldria: { emberOath: 2, openKindling: 2 } };
-const statusStage = (rid, k) => { const r = S.realms[rid]; return (r && r.status && r.status[k]) || 0; };
-const realmStatuses = rid => { const r = S.realms[rid]; return r && r.status ? Object.keys(r.status).filter(k => STATUSES[k] && r.status[k] > 0) : []; };
-// what the realm's statuses still allow: a list of doctrines ('docs') or laws ('laws'), or null for anything
-function statusAllows(rid, kind) {
-  let allow = null;
-  for (const k of realmStatuses(rid)) { const s = STATUSES[k].stages[statusStage(rid, k)]; if (s && s[kind]) allow = allow ? allow.filter(x => s[kind].includes(x)) : s[kind].slice(); }
-  return allow;
-}
-// the status that forbids a doctrine or a law, if one does
-function statusBlocking(rid, kind, v) {
-  for (const k of realmStatuses(rid)) { const s = STATUSES[k].stages[statusStage(rid, k)]; if (s && s[kind] && !s[kind].includes(v)) return { key: k, S: STATUSES[k], stage: s }; }
-  return null;
-}
-function lowerStatus(rid, k, to = null) {
-  const r = S.realms[rid]; if (!r || !r.status || !r.status[k]) return false;
-  r.status[k] = to == null ? r.status[k] - 1 : Math.min(r.status[k], to); const st = STATUSES[k];
-  if (r.status[k] <= 0) { delete r.status[k]; log(`${r.short} is free of ${st.name}.`, rid === S.player ? 'good' : 'world', [rid]); }
-  else log(`${st.name} weakens in ${r.short}: ${st.stages[r.status[k]].rule}`, rid === S.player ? 'good' : 'info', [rid]);
-  return true;
-}
-function initStatuses() {
-  for (const r of S.realms) {
-    const st = STATUS_START[r.key]; if (!st) continue;
-    r.status = { ...st };
-    const docs = statusAllows(r.id, 'docs'), laws = statusAllows(r.id, 'laws');
-    if (docs) r.doctrine = docs[docs.length - 1];
-    if (laws && !laws.includes(riderLaw(r))) { r.riderLaw = laws[0]; genCandidates(r.id); }
-  }
-}
-// a few words for tooltips: the status, its stage and how it is lifted
-function statusTip(rid, k) {
-  const st = STATUSES[k], n = statusStage(rid, k), s = st.stages[n], r = S.realms[rid], tree = treeOf(r);
-  const line = (id, pre) => { const m = tree.byId[id]; if (!m) return ''; const ms = missionStatus(r, m); return `<div class="kv"><span>${pre}${esc(mtitle(m, r))}</span><span class="${ms === 'done' ? 'good' : ms === 'ready' ? 'warn' : 'dim'}">${{ done: '✔ fulfilled', ready: 'ready', locked: 'locked', lost: 'out of reach' }[ms] || 'open'}</span></div>`; };
-  const steps = st.lift.map((id, i) => line(id, `${i + 1}. `)).join('');
-  const alt = (st.alt || []).map(id => line(id, '')).join('');
-  return `<h4>${st.name}</h4><div class="dim small">Stage ${n} of ${st.stages.length - 1}: ${s.short}</div><p style="margin:4px 0">${st.desc}</p><div class="warn">${s.rule}</div><div class="sep"></div><div class="small dim">Lifted a stage at a time by missions:</div>${steps}${alt ? `<div class="small dim" style="margin-top:4px">Or lifted all at once by:</div>${alt}` : ''}`;
-}
-
-// a status as a row (Court panel, Dragonriders window): icon, name, stage pips; a click opens its next mission
-function statusRow(rid, k, rule = false) {
-  const st = STATUSES[k], n = statusStage(rid, k), N = st.stages.length - 1, r = S.realms[rid], tree = treeOf(r);
-  const next = st.lift.map(id => tree.byId[id]).find(m => m && missionStatus(r, m) !== 'done');
-  const pips = Array.from({ length: N }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
-  return `<div class="st-row clickable" ${rid === S.player && next ? `data-act="misOpen:${next.id}"` : ''} data-tip="${esc(statusTip(rid, k))}">${icon(st.icon)}<span class="nm">${st.name}</span><span class="pips">${pips}</span><span class="sg">${st.stages[n].short}</span>${rule ? `<div class="rl">${st.stages[n].rule}</div>` : ''}</div>`;
-}
-
 // wild dragons and realms that never chose fight boldly; a status may forbid the one chosen
 const doctrineKey = rid => {
   const r = S.realms[rid]; let k = r && DOCTRINES[r.doctrine] ? r.doctrine : 'bold';
@@ -180,7 +116,7 @@ function addFavor(c, n, v, months) {
   c.favors = (c.favors || []).filter(f => f.n !== n && f.until > S.day);
   c.favors.push({ n, v, until: S.day + months * 30 });
 }
-const canPlot = (r, c) => c.id !== r.ruler && c.id !== r.heir;
+const canPlot = (r, c) => c.id !== r.ruler && (c.id !== r.heir || r.coRuler === c.id); // a co-sovereign may plot like any rider
 function loyaltyParts(c) {
   const r = S.realms[c.realm]; if (!r) return [];
   if (c.id === r.ruler) return [['The crown itself', 100]];
@@ -190,6 +126,8 @@ function loyaltyParts(c) {
   const doc = doctrineOf(r.id), sworn = realmStatuses(r.id).some(k => STATUSES[k].stages[statusStage(r.id, k)].sworn);
   P.push(sworn ? [`Doctrine: ${doc.short} (sworn by oath)`, 0] : [`Doctrine: ${doc.short}`, doc.loyal]);
   if (tmod(r.id, 'loyal')) P.push(['Advances', tmod(r.id, 'loyal')]);
+  for (const x of statusLoyal(r.id)) P.push(x);
+  if (r.coRuler === c.id) P.push(['Co-sovereign, and ambitious', -15]);
   const ru = charById(r.ruler);
   if (ru) { P.push(["The ruler's diplomacy", (ru.dip - 2) * 3]); if (ru.dragon >= 0) P.push(['The crown rides a dragon too', 8]); }
   P.push(['Prestige', Math.round(clamp(r.prestige, -100, 100) / 10)]);
@@ -336,6 +274,7 @@ function riderRebels(r, c) {
   const d = dragonById(c.dragon); if (!d || d.state === 'dead') return;
   if (d.battle >= 0) return; // not in the middle of a battle; the plot keeps
   detachFromArmy(d); d.training = null;
+  if (r.heir === c.id) { r.heir = newHeir(r).id; r.coRuler = null; } // a co-sovereign who rebels is no longer heir
   if (r.marshal === c.id) r.marshal = -1;
   if (c.fief != null && c.fief >= 0) { const P = S.provinces[c.fief]; clearFief(c); if (P.owner === r.id && !P.revolt) startRevolt(P); }
   r.stability = Math.max(-3, r.stability - 1); r.prestige = clamp(r.prestige - 15, -100, 100);

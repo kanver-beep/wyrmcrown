@@ -51,6 +51,7 @@ function rmod(rid, k) {
   const r = S && S.realms[rid]; if (!r) return 0;
   let s = r.tech ? tmod(rid, k) : 0;
   if (r.bonuses) for (const b of r.bonuses) if (b.e[k] && (!b.until || b.until > S.day)) s += b.e[k];
+  if (r.status) s += statusMod(rid, k); // realm statuses (statuses.js)
   return s;
 }
 function maxMorale(rid) { const r = S.realms[rid]; if (!r) return 3; return (2.8 + clamp(r.prestige, -100, 100) / 100 * 0.4) * (1 + rmod(rid, 'morale')); }

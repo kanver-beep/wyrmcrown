@@ -414,7 +414,7 @@ function selDragon(d) {
   }
   if (wild && d.known[S.player]) {
     const busy = (S.expeditions || []).find(e => e.dragon === d.id && e.rid === S.player);
-    h += '<div class="btnrow ibrow">' + ibtn(`tameModal:${d.id}`, 'heart', `<h4>${busy ? `Expedition under way: ${busy.days} days` : 'Attempt taming'}</h4>Send a candidate to win the dragon's trust (${tamingCost()} gold). Wounded and young dragons are easier. If it fails, the candidate dies about ${Math.round((TAMING_DEATH[d.temper] || 0.55) * 100)}% of the time.${d.state !== 'lair' ? '<div class=warn>It must be back in its lair first.</div>' : ''}`, !canTame(S.player, d), 'primary', busy ? busy.days + 'd' : '') + (d.state !== 'lair' ? '<span class="small dim">away from its lair</span>' : '') + '</div>';
+    h += '<div class="btnrow ibrow">' + ibtn(`tameModal:${d.id}`, 'heart', `<h4>${busy ? `Expedition under way: ${busy.days} days` : 'Attempt taming'}</h4>Send a candidate to win the dragon's trust (${tamingCost()} gold). Wounded and young dragons are easier. If it fails, the candidate dies about ${Math.round((TAMING_DEATH[d.temper] || 0.55) * 100)}% of the time.${d.state !== 'lair' ? '<div class=warn>It must be back in its lair first.</div>' : ''}${tameBlock(S.player, d) ? `<div class=warn>${tameBlock(S.player, d)}</div>` : ''}`, !canTame(S.player, d), 'primary', busy ? busy.days + 'd' : '') + (d.state !== 'lair' ? '<span class="small dim">away from its lair</span>' : '') + '</div>';
   }
   return h + '</div>';
 }
