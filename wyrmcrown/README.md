@@ -1,0 +1,136 @@
+# Wyrmcrown — Dominion of the Last Dragons
+
+A grand-strategy game in the spirit of map-painting classics, set in **the Sundered Lands of Aurath**, an original world where only **26 dragons** remain alive. It runs in the browser: plain HTML5 Canvas and JavaScript, no install and no build step.
+
+## Running it
+
+- **Easiest:** double-click `index.html` (Chrome, Edge or Firefox).
+- **Or** serve the folder: `python -m http.server 8140 --directory wyrmcrown`, then open http://localhost:8140.
+
+The world is generated deterministically at start-up, which takes about 2 seconds. Fonts load from Google Fonts when you are online and fall back to Georgia when you are not.
+
+**Saving:** there is one save slot of your own (**F5** quick-saves) plus an **autosave** slot, both stored in the browser. The game autosaves every month (every season or year if you prefer, in Settings) and whenever you leave, reload or close the page, so **Continue** on the title screen always picks up where you stopped. Menu → Load lets you pick either slot.
+
+**Settings** (menu or title screen): interface size (Small to Huge, held back to what the window can show; the map is not affected), autosave frequency, music, and the full list of keys.
+
+## Controls
+
+| Action | Input |
+|---|---|
+| Select province / army / dragon | Left-click |
+| Select several armies and dragons | Left-drag a box; Shift+click adds or removes one |
+| March army / fly dragon | Right-click a province (right-click your own army to have a dragon join it); sends everything selected |
+| Halt the selected army (or group) | Halt button or **H** |
+| Music on / off | ♫ button, bottom left (the score is generated live; it darkens and adds war drums while you are at war) |
+| Music settings | **Menu → Music** (or Music on the title screen): volume, mood (follow your wars, always peaceful, always martial), tempo, key, how often the melody plays, hall echo, and each instrument on or off. Kept in this browser |
+| Pan / zoom | Right- or middle-drag, WASD or arrow keys / mouse wheel, or hold **Q** / **E**. The map wraps east–west: keep going past one edge and you come back in from the other (the minimap frame splits across both edges) |
+| Jump to your capital / centre on the selection | **Home** / **F** |
+| Open a panel | **C** Court, **T** Treasury, **I** Investments, **R** Military, **L** Wyrm Ledger, **N** Diplomacy, **V** Advances, **G** Missions, **B** Chronicle, **F1** How to Rule (press again to close) |
+| All keyboard shortcuts | **?** |
+| Messages | Hover a message to keep it on screen; click it to open the Chronicle's list of events |
+| Raise a whole army | Levy / Field Army / Great Host buttons in a province or the Military panel (regiments train together) |
+| See another nation's wars and allies | Diplomacy map mode, then click the nation |
+| Best provinces to develop or build in | Investments panel (left bar) |
+| Pause / speed | Space / 1–5, + and − |
+| Cycle map mode | M |
+| Close / deselect / menu | Esc (in a dialog, Esc picks the option marked *Esc*: Resume, Close, Cancel; dialogs that ask for a real decision need a click) |
+
+## The world
+
+- **Geography:** the world is shattered into several continents around a flooded impact crater, the **Ashen Sea**, with a burning island (the Heart of the Maw) at its centre. The continents are Aurath Major, frozen Norrheim, the Eastern Reach, the desert of Azhar and the Jade continent, plus the Smoking Isles, the Pale Isles, the Drowned Isles of Oruun and smaller archipelagos. Armies cross the sea only along dotted **sea lanes** and straits, sailing in transport ships; dragons fly anywhere. The view wraps round east to west: the far east and the far west face each other across a wide stretch of open ocean, which has no sea lane, so armies and dragons still travel the long way.
+- **Fog of war:** you see your own and your allies' lands and their borders, the country around your armies, and a wide circle beneath every dragon you command. A dragon aloft is the best scout in the world.
+- **Backstory:** the Elder Wyrms "sang" the world. In Year 0, thirteen sorcerers dragged the greatest of them, Vharokhan the World-Coil, out of the sky. His fall broke the single continent into the Sundered Lands and tore open the **Ashen Maw**. His shattered heart became **emberglass**, the source of all magic. Later the Bond between rider and dragon gave rise to the Aurelian Concord, which ruled the whole continent with sixty dragons. The Concord tore itself apart in the **Red Decade** (971–981 AC), when mages broke their oath and learned to kill dragons. The **Wyrmcrown** was lost in the Glassfields. The game begins in 1104 AC, as the Maw starts to glow again. The full chronicle is in-game.
+- **22 realms**, each with a distinct identity: the dragon-monarchy Caldria, the mage-ruled Collegium of Orreth, northern Hrothmark, the desert Sun-Throne of Azhadi, the banker-republic Merrowgate, the steppe Horde of Turvhal and its rival the Saryk Khanate, fortress-builders Dunmarrow, the forest Sylvaine, the dragon-church of Sael, the corsairs of the Smoking Isles, the jungle Serpent Court of Ixalmor and the Coatl League, the Marches of Varn, the Sultanate of Zirhan, the dragon-bone halls of Isvald, the Drowned Covenant of Oruun (heirs of the sorcerers who killed the World-Coil) and five smaller realms. Each has its own heraldry, culture, faith, ruler and AI personality.
+- **On the map:** every dragon flies with a nameplate bearing its realm's coat of arms, a ring in the realm's colour on the ground beneath it, and its rider's pennant. Wild dragons carry a red "wild" plate. Army standards and plaques show the owner's heraldry.
+- **26 named dragons**, each with an age, temperament, colours and history:
+  - 12 bonded to riders
+  - 5 stored riderless in eyries (including Orreth's chained Nyxara and Merrowgate's caged Aurum)
+  - 5 hidden in lairs
+  - 4 raiders that periodically burn the countryside, among them Vorthax the Ruin, mount of a dead pretender
+  - Morghast, an Elder-blooded sleeper in the Maw, who may wake.
+
+## Core systems
+
+- **Economy:** tax, production and manpower development; trade goods; Crown, Envoy and Sword points; Aether drawn from emberglass; eight building types; four advance tracks; force limits; debt and bankruptcy.
+- **Control and revolts** (replaces cores and integration):
+  - Every province has a **Control** score from 0 to 100. Each month it drifts toward a target (by 2–4 points up, 3 down). Hover the value in the province panel to see every part of the target:
+    - Down: distance from the capital (up to −25), a foreign culture (−10) or faith (−15), people who still **long for their old realm** (−15 while it lives, −5 once it is gone), war exhaustion and devastation.
+    - Up: stability (+6 a point), Statecraft, a temple (+10), walls (+4 a level) or a fortress next door (+5), **troops stationed** there (+15), a crushed revolt (+10 for five years), the decrees below, and **a dragon's shadow**.
+  - **Dragons keep order.** A dragon of the realm at rest (in its eyrie, on the ground or with an army) raises control where it is and around it, by its age:
+
+    | Age | Where it rests | One province away | Two away |
+    |---|---|---|---|
+    | Hatchling | +8 | – | – |
+    | Young | +15 | +8 | – |
+    | Adult | +25 | +13 | – |
+    | Elder | +30 | +15 | +8 |
+    | Ancient | +40 | +20 | +10 |
+
+    An unbonded dragon counts 60%. Several dragons do not add up: the strongest one counts. The same shadow also makes control rise faster (a tenth of the bonus, per month) and takes half the bonus off unrest every month. Landing an elder dragon in a freshly conquered province is the quickest way to hold it. The dragon panel shows what each dragon gives.
+  - Effects: from 50 control a province yields everything; below that, less (a quarter at 0). Below 40 it raises no troops. Below 35 **unrest** builds up each month (faster when the people long for another realm; an army on the spot breaks it up).
+  - When unrest reaches 100% a **revolt** breaks out. The province yields nothing, its rebels grow every month, and its neighbours grow restless. An army or a dragon in the province fights them every day (a dragon wins faster but burns the land).
+  - If a revolt is not crushed within **12 months**, the province goes back to the realm its people still call their own (you keep a claim on it). If there is no such realm, the rebels force a **charter** on the crown and stability falls by 1.
+  - Three **decrees**, in the province panel and the Court panel's *Restless Provinces* list:
+    - **Enforce Rule** (Crown points): +20 control at once and −30 unrest. Once a year per province.
+    - **Harsh Measures** (Sword points): +20 control target for two years, −40 unrest, a quarter of any rebels killed; +15 devastation.
+    - **Charter of liberties** (free): +20 control target, but the province yields only half. It ends at once a revolt against your rule, but not one fighting for another realm. It cannot be revoked for two years, and revoking it costs 15 control.
+  - A conquered province starts at 10 control (50 if it was yours before). After 15 years held at 60+ control, its people count themselves yours.
+  - A realm whose people live under someone else has a *Reconquest* casus belli.
+  - The **Control & Revolts** map mode (flag button) shows every province from red to green, with revolts in bright red. A revolt shows a banner and its rebel count on the map. The outliner lists your revolts and worst unrest.
+  - The AI enforces its rule, imposes harsh measures, grants charters and marches its armies to put down revolts.
+- **Military:** Infantry, Cavalry, Siege Engines and **Mage Circles**. Battles are resolved day by day with dice, terrain, morale, retreats, pursuit and stack-wipes.
+- **Dragons:**
+  - A bonded dragon kills hundreds of soldiers a day and breaks morale.
+  - Only enemy dragons (aerial duels), massed mage circles (whose damage grows faster than their numbers) or ward-spires can stop one.
+  - Dragons fly over everything, scorch provinces, assault walls and hunt wild dragons. They flee when badly wounded and heal in eyries.
+  - Stored dragons can be bonded through the **Rite of Kindling**, but a refused candidate burns. They can also be *unleashed* unridden, though they may not come back.
+  - Wild dragons can be tamed, which is easier when they are young or wounded.
+  - Riders age and die, and the dragon then needs a new rider. Eggs are rare.
+- **The Bastion and Ward fort system:**
+  - **Walls** (Palisade → Citadel) stop armies. At level 2 and above they project a **Zone of Control**: an enemy cannot march between two provinces adjacent to the fort without taking it first.
+  - **Ward-spires** stop dragons. They negate up to 85% of dragonfire and wound any dragon that fights, burns or besieges there. A Greater Spire shelters every neighbouring province.
+  - A realm needs both kinds of defence.
+- **Diplomacy:** opinion with itemised reasons, alliances and calls to arms, military access, fabricated claims, casus belli, war score, peace negotiation, truces, **Dread** and AI coalitions.
+- **AI:** realms build, recruit (raising mages against dragon threats), bond and tame dragons, form alliances, declare wars, fight sieges and battles, send dragons against poorly-warded armies, and negotiate peace.
+- **Events and victory:** more than 20 events with illustrated, animated vignettes, plus world events. Dig up the **Wyrmcrown** in the Glassfields, then hold a third of Aurath's development with three bonded dragons to proclaim the **Concord Reborn**. Otherwise the chronicle ends in 1204 AC.
+
+## Missions and the story of the age
+
+- **Mission trees** (**G**, or the scroll in the left bar):
+  - The 17 major realms each have their own tree of 10 to 16 missions, with a plot written around that realm: Caldria's road from the Ember Throne back to the Concord, Orreth's dragon-slaying magisters and their chained Nyxara, Oruun's Second Binding, Isvald's egg, the Coatl League's revolt against Ixalmor, and so on.
+  - The five smaller realms (Brennmoor, Lanthorn, Kesh, Odrin, Ambervale) share a shorter generic tree of 12 missions, tailored to each one's patron and rival.
+  - Each mission has goals (development, buildings, advances, alliances, provinces to take, dragons to tame, slay or ride) and a reward worth working for, in the manner of EU4 missions and HoI4 focuses:
+    - **Lasting effects, for good**: +10–30% taxes, production or manpower, army morale, battle damage, dragon might, ward strength; extra Crown, Envoy and Sword points every month; cheaper buildings, development and advances; a higher force limit. The crowning mission of each tree grants a large bundle of them.
+    - **Development** in your best provinces, or in lands you have just conquered; **pacification** of conquered lands (control 100, and their people count themselves yours, so they will not revolt to go back); free buildings in several provinces; free levels of an advance.
+    - Gold measured in **months or years of income**, so it keeps its worth as the realm grows; points, prestige and stability; named armies raised free; gifted riders; dragon eggs; hidden lairs revealed.
+  - **Claims come with conquest missions**: as soon as a mission asking you to take a city or a realm's old lands opens, you gain claims on them, so you have a reason for the war it asks for.
+  - The Missions window fills the screen and shows the whole tree at once, in large type (titles 14–16 px). When the cards are tall enough (about 1600 × 900 and up), every card also lists its main rewards (lasting effects first, ⚔ for claims); hover a card for the full reward, or click it for the goals, the reward and what it opens next.
+  - A mission unlocks when the ones above it are fulfilled. You are told when one is ready (click the message to jump to it), and the left bar shows how many are waiting. Some missions can be lost: if another realm finds the Wyrmcrown first, or a dragon you meant to ride is killed, you can let that mission pass and carry on down the tree.
+  - The AI pursues its own tree and gets the same rewards, claims included, and the Chronicle reports when a realm fulfils its great ambition.
+- **The story of the age** unfolds whoever you play, and each chapter asks for a decision:
+  - 1105, the emberglass sings: three years of extra aether for those who hold it.
+  - 1106, every rider in Aurath dreams of the Sleeper in the Maw.
+  - 1107, the Drowned Covenant of Oruun begins the **Second Binding**. The rite advances while Oruun holds Oruun-Below and has aether to feed it. If it is finished, every dragon in Aurath is struck down and dragons fly weaker for five years. Taking Oruun-Below breaks it, and rewards whoever does.
+  - If Morghast wakes, a **Council** is called and the dragon-realms swear the **Pact of Wings**, with a bounty for whoever slays it. The Sleeper's death dims the Maw and leaves its slayer an Elder egg. If it is still alive after ten years, its ash ruins the lands around the Maw every summer.
+  - 1112, whispers of the Wyrmcrown set the great dragon-lords against the holder of the Glassfields.
+  - 1129, 1154 and 1179, the **dragon census**: when few dragons are left, they accept riders more readily; when there are many, the eyries find eggs.
+  - Follow it all in **The Chronicle → This Age**: the state of the Sleeper, the Binding (with its progress), the Wyrmcrown, and every chapter so far.
+
+## Code layout (`js/`)
+
+| File | Contents |
+|---|---|
+| `data.js` | Lore, realms, dragons, cultures, rule tables |
+| `mapgen.js` | Deterministic world generation (landmass, rivers, Voronoi-like provinces, vector borders). The lands are designed on a 3600-wide sheet and placed in a 4200-wide world with open ocean (`MAP_PAD`) on both sides; noise is read in design coordinates, so changing the padding moves the lands without changing a single province |
+| `render.js` | Painted terrain bake, map modes, sprites, particles, clouds |
+| `terrainhd.js` | Detailed terrain from mid zoom inwards: the visible area is repainted in cached tiles at two levels of detail (about 1.3 and 2.8 px per unit), repainted in the background when the season or a province changes, with textured ground, fields, crisp rivers and shores, and dense forests. Its mountain painter (also used for the zoomed-out map) draws jagged summits with sunlit and shadowed faces, gullies, snowlines that follow altitude and climate, and a treeline of conifers |
+| `world.js` | The living map: roads and bridges between provinces, towns that grow with development (with walls once fortified), the seasons (winter snow, spring blossom, ripening fields, autumn woods), scorched land after war and dragonfire, moving waves and surf |
+| `music.js` | Live-generated score (Web Audio) |
+| `state.js` | New-game setup and shared queries |
+| `economy.js`, `military.js`, `dragons.js`, `diplomacy.js`, `ai.js`, `events.js` | Simulation |
+| `control.js` | Province control: the target and its breakdown, monthly drift, unrest, revolts and how they end, the crown's decrees, the AI's handling of all this, and migration of saves made before it |
+| `ui.js`, `panels.js`, `icons.js`, `heraldry.js`, `input.js`, `main.js` | Interface and main loop |
+| `prefs.js` | Settings (interface size, autosave), save slots and autosave, keyboard shortcuts |
+| `missions.js` | Mission trees (personal trees for the major realms, a generic tree for the smaller ones), their goals, rewards and lasting effects, the Missions window, the story of the age and the Chronicle's *This Age* tab |
+
+Tip: **Tab** / **Shift+Tab** cycles through your armies and dragons.
