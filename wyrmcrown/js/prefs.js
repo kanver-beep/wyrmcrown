@@ -97,7 +97,7 @@ ACT.titleSettings = () => settingsModal();
 
 /* ------------------------------------------------------------ keyboard shortcuts */
 // panel hotkeys (shown in the left bar's tooltips too)
-const PANEL_KEYS = { c: 'court', t: 'economy', i: 'invest', r: 'military', l: 'wyrms', n: 'diplomacy', v: 'advances', g: 'missions', k: 'riders', o: 'stats', b: 'chronicle', f1: 'help' };
+const PANEL_KEYS = { c: 'court', t: 'economy', i: 'invest', r: 'military', n: 'diplomacy', v: 'advances', g: 'missions', k: 'riders', o: 'stats', b: 'chronicle', f1: 'help' };
 const panelKey = k => Object.keys(PANEL_KEYS).find(x => PANEL_KEYS[x] === k);
 // two columns of groups; in a key name, "or" and "/" are separators, not keys
 const KEY_HELP = [[
@@ -106,7 +106,7 @@ const KEY_HELP = [[
   ['Other', [['Esc', 'Deselect, close, or open the menu'], ['F5', 'Quick-save'], ['?', 'This list']]],
 ], [
   ['Command', [['Click', 'Select'], ['Drag', 'Select several'], ['Shift+Click', 'Add to or remove from the selection'], ['Right-click', 'March or fly there'], ['Tab / Shift+Tab', 'Next / previous army or dragon'], ['H', 'Halt']]],
-  ['Panels', [['C', 'Court & Crown'], ['T', 'Treasury'], ['I', 'Investments'], ['R', 'Military'], ['L', 'The Wyrm Ledger'], ['K', 'The Dragonriders'], ['N', 'Diplomacy'], ['V', 'Advances'], ['G', 'Missions'], ['O', 'Statistics'], ['B', 'The Chronicle'], ['F1', 'How to Rule']]],
+  ['Panels', [['C', 'Court & Crown'], ['T', 'Treasury'], ['I', 'Investments'], ['R', 'Military'], ['K', 'Dragons & Dragonriders'], ['N', 'Diplomacy'], ['V', 'Advances'], ['G', 'Missions'], ['O', 'Statistics'], ['B', 'The Chronicle'], ['F1', 'How to Rule']]],
 ]];
 function shortcutsHtml() {
   const keys = k => k.split(/ (or|\/) /).map((p, i) => i % 2 ? `<span class="dim">${p}</span>` : `<kbd>${esc(p)}</kbd>`).join(' ');

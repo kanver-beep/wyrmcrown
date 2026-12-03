@@ -45,10 +45,10 @@ function statsHtml() {
   h += `<div class="st-scroll"><table class="st-table"><thead><tr><th class="rk">#</th><th>Realm</th>${STAT_COLS.map(c => `<th class="clickable ${c.k === key ? 'on' : ''}" data-act="statSort:${c.k}" data-tip="<h4>${c.name}${c.unit ? ` (${c.unit})` : ''}</h4>${esc(c.tip)}<div class=dim>Click to rank by it.</div>">${c.name}${c.k === key ? ' ▾' : ''}</th>`).join('')}</tr></thead><tbody>`;
   rows.forEach((x, i) => {
     const r = S.realms[x.rid], mine = x.rid === S.player;
-    h += `<tr class="${mine ? 'me' : ''}"><td class="rk"><span class="medal ${i < 3 ? 'm' + (i + 1) : ''}">${i + 1}</span></td><td><span class="clickable" data-act="statRealm:${x.rid}">${herImg(x.rid, 20, 23)} <b>${esc(r.short)}</b></span> <span class="small">${mine ? '<span class="tag ally">You</span>' : relTags(x.rid)}</span></td>`
+    h += `<tr class="${mine ? 'me' : ''}"><td class="rk"><span class="medal ${i < 3 ? 'm' + (i + 1) : ''}">${i + 1}</span></td><td><span class="st-realm clickable" data-act="statRealm:${x.rid}">${herImg(x.rid, 26, 30)}<b>${esc(r.short)}</b>${mine ? '<span class="tag ally">You</span>' : relTags(x.rid)}</span></td>`
       + STAT_COLS.map(c => { const v = x[c.k], w = Math.max(0, v) / max[c.k]; return `<td class="${c.k === key ? 'on' : ''}"><div class="st-cell"><span class="num ${c.k === 'net' ? (v >= 0 ? 'good' : 'bad') : ''}">${c.fmt(v, x)}</span><div class="st-bar"><i style="width:${(w * 100).toFixed(1)}%"></i></div></div></td>`; }).join('') + '</tr>';
   });
-  h += '</tbody></table></div><div class="small dim" style="margin-top:6px">Click a column, or one of your ranks above, to sort by it. Click a realm to open it in Diplomacy.</div>';
+  h += '</tbody></table></div><div class="st-foot">Click a column, or one of your ranks above, to sort by it. Click a realm to open it in Diplomacy.</div>';
   return h;
 }
 ACT.stats = () => statsModal();

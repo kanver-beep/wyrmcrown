@@ -6,7 +6,7 @@
 /* ------------------------------------------------------------ actions */
 const ACT = {
   closePanel: () => { UI.panel = null; $('#panel').classList.add('hidden'); },
-  panel: k => { if (k === 'missions') return missionsModal(); if (k === 'riders') return ridersModal(); if (k === 'stats') return statsModal(); if (UI.panel === k) return ACT.closePanel(); UI.panel = k; if (k === 'diplomacy') UI.dipRealm = null; $('#panel').classList.remove('hidden'); renderPanel(); },
+  panel: k => { if (k === 'missions') return missionsModal(); if (k === 'riders' || k === 'wyrms') return ridersModal(k === 'wyrms' ? 'world' : null); if (k === 'stats') return statsModal(); if (UI.panel === k) return ACT.closePanel(); UI.panel = k; if (k === 'diplomacy') UI.dipRealm = null; $('#panel').classList.remove('hidden'); renderPanel(); },
   mode: k => { R.mode = k; R.polDirty = true; },
   speed: d => { S.speed = clamp(S.speed + (d === '+' ? 1 : -1), 1, 5); },
   setSpeed: i => { S.speed = +i; S.paused = false; },
@@ -73,7 +73,6 @@ const PANELS = {
   economy: { title: 'The Treasury', render: panelEconomy },
   invest: { title: 'Investments', render: panelInvest },
   military: { title: 'Military', render: panelMilitary },
-  wyrms: { title: 'The Wyrm Ledger', render: panelWyrms },
   diplomacy: { title: 'Diplomacy', render: panelDiplomacy },
   advances: { title: 'Advances', render: panelAdvances },
   chronicle: { title: 'The Chronicle', render: panelChronicle },
@@ -198,19 +197,6 @@ function dragonRow(d, showOwner = true) {
   return `<div class="card clickable" data-act="selDragon:${d.id}:go"><div class="row"><canvas class="portrait" data-dp="${d.id}" width="144" height="104" style="width:72px;height:52px"></canvas>
     <div style="flex:1;min-width:0"><div class="row sp"><b>${esc(d.name)}</b><span class="small dim">${dragonClassName(d)}, ${d.age}</span></div><div class="small" style="font-style:italic;color:#c8b898">${esc(d.epithet)}</div>
     <div class="small dim">${showOwner ? (d.owner === WILD ? '<span class="bad">Wild</span> · ' : esc(realmName(d.owner)) + ' · ') : ''}${d.state === 'dead' ? esc(d.diedHow || 'dead') : dragonStateText(d)}</div>${d.state !== 'dead' ? bar(d.hp / mh, 'hp') : ''}</div></div></div>`;
-}
-function panelWyrms() {
-  const alive = livingDragons(), eggs = (S.eggs || []).length;
-  let h = `<div class="card hl" style="text-align:center"><div style="font-family:var(--fT);font-size:30px;color:var(--gold-2)">${alive.length}</div><div class="muted">dragons remain in Aurath${eggs ? ` · ${eggs} egg${eggs > 1 ? 's' : ''} in the warmth` : ''}</div><div class="btnrow" style="justify-content:center"><button class="btn sm primary" data-act="riders">The Dragonriders: riders, loyalty, training (K)</button></div></div>`;
-  const mine = alive.filter(d => d.owner === S.player);
-  h += sec('Your Dragons', mine.length ? mine.map(d => dragonRow(d, false)).join('') : '<div class="muted">None. Tame a wild dragon, seize an eyrie, or find an egg.</div>');
-  const others = alive.filter(d => d.owner >= 0 && d.owner !== S.player).sort((a, b) => a.owner - b.owner);
-  h += sec('Dragons of Other Realms', others.map(d => dragonRow(d)).join(''));
-  const wild = alive.filter(d => d.owner === WILD).sort((a, b) => (b.known[S.player] ? 1 : 0) - (a.known[S.player] ? 1 : 0));
-  h += sec('Wild Dragons', wild.map(d => dragonRow(d)).join('') || '<div class="muted">None remain.</div>');
-  const dead = S.dragons.filter(d => d.state === 'dead');
-  if (dead.length) h += sec('The Fallen', dead.map(d => `<div class="listrow">${icon('skull')}<span>${esc(d.name)} ${esc(d.epithet)}</span><span class="small dim" style="margin-left:auto">${shortDate(d.diedDay || S.day)}</span></div>`).join(''));
-  return h;
 }
 function relTags(rid) {
   const t = [];

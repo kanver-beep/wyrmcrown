@@ -360,11 +360,12 @@ function duelAftermath(d, b, lost, killer) {
 
 /* ------------------------------------------------------------ the Dragonriders window */
 const ridersShown = () => UI.modalOpen && $('#modal').classList.contains('riders');
-function ridersModal() {
+function ridersModal(tab) {
   if (!S || UI.screen !== 'game') return;
+  if (tab) UI.ridTab = tab;
   if (ridersShown()) return renderRiders();
   UI.ridTab = UI.ridTab || 'mine';
-  showModal({ title: 'The Dragonriders', cls: 'riders', html: ridersHtml(), opts: [{ label: 'Close', fn: () => {} }], esc: 0, onOpen: drawModalPortraits });
+  showModal({ title: 'Dragons & Dragonriders', cls: 'riders', html: ridersHtml(), opts: [{ label: 'Close', fn: () => {} }], esc: 0, onOpen: drawModalPortraits });
 }
 function renderRiders() {
   if (!ridersShown()) return;
@@ -375,60 +376,81 @@ function renderRiders() {
 }
 function drawModalPortraits(m) { $$('canvas[data-dp]', m).forEach(c => { const d = dragonById(+c.dataset.dp); if (d) drawPortrait(c, d, false); }); }
 
+const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+const rankLabel = c => { const r = S.realms[c.realm]; return r && c.id === r.ruler ? 'Ruler' : r && c.id === r.heir ? 'Heir' : RANKS[charRank(c)].name; };
+const shownMight = d => Math.round(dragonMight(d) * (d.rider >= 0 ? riderMult(d) : 1));
+const DRILL_TIP = '<h4>Drill</h4>Training makes a dragon fight harder (up to +20% might at 100) and likelier to survive a fight with another dragon (up to 30% less likely to die). It slips away slowly when the dragon rests.';
+const MIGHT_TIP = '<h4>Might</h4>How hard the dragon fights: its age and size, temper, health, wounds and drill, and its rider\'s skill (+6% a point).';
+const FAV_LABEL = { stipend: 'Stipend', fief: 'Grant a fief', marshal: 'Wing-Marshal', marry: 'Royal marriage', hostage: 'Kin at court' };
+const FAV_COST = { stipend: r => `${stipendCost(r)} gold`, fief: () => 'a province', marshal: () => '25 Crown', marry: () => '75 Envoy', hostage: () => '40 Sword' };
+function meter(label, barHtml, val, tip) { return `<div class="rd-m"${tip ? ` data-tip="${esc(tip)}"` : ''}><span class="l">${label}</span>${barHtml}<span class="v">${val}</span></div>`; }
+
 function ridersHtml() {
-  const r = S.realms[S.player], law = RIDER_LAWS[riderLaw(r)];
+  const r = S.realms[S.player], law = RIDER_LAWS[riderLaw(r)], L = r.ledger || calcLedger(r.id);
   const mine = realmDragons(r.id), riders = realmRiders(r.id).filter(c => c.id !== r.ruler);
   const avg = riders.length ? Math.round(riders.reduce((s, c) => s + loyalty(c), 0) / riders.length) : null;
-  const tabs = [['mine', `Your Dragons & Riders (${mine.length})`], ['world', 'Dragons of Aurath'], ['law', 'The Law of the Wing']];
-  let h = `<div class="rd-top"><div class="tabs">${tabs.map(([k, t]) => `<button class="btn sm ${UI.ridTab === k ? 'on' : ''}" data-act="ridTab:${k}">${t}</button>`).join('')}</div>
-    <div class="rd-sum"><span>Law: <b class="gold">${law.name}</b></span>${avg != null ? `<span>Average loyalty <b style="color:${loyaltyColor(avg)}">${avg}</b></span>` : ''}<span>${icon('dragon')} ${livingDragons().length} dragons remain in Aurath</span></div></div>`;
+  const tabs = [['mine', 'Your Dragons', mine.length], ['world', 'Dragons of Aurath', livingDragons().length], ['law', 'Law of the Wing', '']];
+  const pill = (label, val, tip) => `<div class="rd-pill"${tip ? ` data-tip="${esc(tip)}"` : ''}><small>${label}</small><b>${val}</b></div>`;
+  let h = `<div class="rd-top"><div class="rd-tabs">${tabs.map(([k, t, n]) => `<button class="rd-tab ${UI.ridTab === k ? 'on' : ''}" data-act="ridTab:${k}">${t}${n !== '' ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div>
+    <div class="rd-pills">${pill('Law of the wing', `<span class="gold">${law.name}</span>`, `<h4>${law.name}</h4>${law.short}. Change it in the Law of the Wing tab.`)}`
+    + pill('Bonded dragons', `${mine.filter(d => d.rider >= 0).length} <span class="w">of ${mine.length}</span>`)
+    + (avg != null ? pill('Average loyalty', `<span style="color:${loyaltyColor(avg)}">${avg}</span> <span class="w">${loyaltyWord(avg)[0]}</span>`, 'Of your riders, not counting the ruler. Below 30 a rider may start to plot.') : '')
+    + (L.trainUp ? pill('Training costs', `<span class="bad">−${fmt1(L.trainUp)}</span> <span class="w">gold a month</span>`) : '') + '</div></div>';
   h += '<div class="rd-scroll">' + (UI.ridTab === 'world' ? ridersWorld() : UI.ridTab === 'law' ? ridersLaw() : ridersMine()) + '</div>';
   return h;
 }
 
 function ridersMine() {
-  const r = S.realms[S.player];
-  const mine = realmDragons(r.id).sort((a, b) => (b.rider >= 0) - (a.rider >= 0) || b.age - a.age);
-  let h = '';
-  if (!mine.length) h += '<p class="muted">You command no dragons. Tame a wild one, seize an eyrie, or find an egg.</p>';
-  h += '<div class="rd-grid">' + mine.map(d => riderCard(d)).join('') + '</div>';
-  // candidates
+  const r = S.realms[S.player], law = RIDER_LAWS[riderLaw(r)];
+  const mine = realmDragons(r.id).sort((a, b) => (b.rider >= 0) - (a.rider >= 0) || shownMight(b) - shownMight(a));
+  let h = mine.length ? '<div class="rd-grid">' + mine.map(riderCard).join('') + '</div>'
+    : `<div class="rd-empty">${icon('dragon')}<div><b>You command no dragons.</b><br>Tame a wild one in its lair, seize an eyrie, or find an egg. The <span class="clickable gold" data-act="ridTab:world">Dragons of Aurath</span> tab shows where the wild ones are.</div></div>`;
   const cands = r.candidates.map(charById).filter(c => c && c.alive);
   const kin = [charById(r.ruler), charById(r.heir)].filter(c => c && c.alive && c.dragon < 0);
-  h += `<h3 class="rd-h">Candidates for the Kindling</h3><div class="small dim" style="margin-bottom:6px">Under <b>${RIDER_LAWS[riderLaw(r)].name}</b>, ${RIDER_LAWS[riderLaw(r)].short.toLowerCase()} may face a dragon. New candidates come forward every year. A candidate a dragon has refused once will not be offered to it again.</div>`;
-  h += '<div class="rd-cands">' + kin.concat(cands).map(c => `<div class="rd-cand"><b>${esc(charName(c))}</b><span class="tag">${c.id === r.ruler ? 'Ruler' : c.id === r.heir ? 'Heir' : RANKS[charRank(c)].name}</span><span class="small dim">age ${c.age} · skill <b>${c.skill}</b>${c.away ? ' · <i>away taming</i>' : ''}${c.hurtUntil > S.day ? ' · <i>hurt</i>' : ''}${(c.refusedBy || []).length ? ` · refused by ${c.refusedBy.map(id => esc((dragonById(id) || {}).name || '?')).join(', ')}` : ''}</span></div>`).join('') + '</div>';
+  const list = kin.concat(cands);
+  h += `<div class="rd-h"><h3>Candidates for the Kindling</h3><span class="rd-note">Under <b class="gold">${law.name}</b>, ${law.short.toLowerCase()} may face a dragon. New candidates come forward every year. A dragon that refused someone is never offered them again.</span></div>`;
+  h += list.length ? '<div class="rd-cands">' + list.map(c => {
+    const st = [c.away ? 'Away, taming a wild dragon' : '', c.hurtUntil > S.day ? 'Hurt' : '', !lawAllows(r, c) && c.id !== r.ruler && c.id !== r.heir ? 'Barred by the law' : '', (c.refusedBy || []).length ? `Refused by ${c.refusedBy.map(id => esc((dragonById(id) || {}).name || '?')).join(', ')}` : ''].filter(Boolean);
+    return `<div class="rd-cand"><div class="nm">${esc(charName(c))}<span class="tag">${rankLabel(c)}</span></div><div class="ln">Age ${c.age} · skill <b>${c.skill}</b></div>${st.length ? `<div class="st">${st.join(' · ')}</div>` : ''}</div>`;
+  }).join('') + '</div>' : '<div class="rd-note">No one is waiting to face a dragon. New candidates come forward each year.</div>';
   return h;
 }
+
 function riderCard(d) {
   const r = S.realms[S.player], c = riderOf(d), mh = dragonMaxHp(d);
-  let h = `<div class="rd-card"><div class="row"><canvas class="portrait clickable" data-act="ridGo:${d.id}" data-dp="${d.id}" width="144" height="104" style="width:84px;height:61px"></canvas>
-    <div style="flex:1;min-width:0"><div class="row sp"><b class="rd-name clickable" data-act="ridGo:${d.id}">${esc(d.name)} <i class="small" style="color:#c8b898">${esc(d.epithet)}</i></b><span class="small dim">${dragonClassName(d)}, ${d.age} yrs · ${TEMPERS[d.temper].name}</span></div>
-    <div class="small dim">${dragonStateText(d)} · might <b>${Math.round(dragonMight(d) * (d.rider >= 0 ? riderMult(d) : 1))}</b></div>
-    <div class="row" style="gap:6px"><span class="small" style="width:52px">Health</span><div style="flex:1">${bar(d.hp / mh, 'hp')}</div><span class="small num">${Math.round(d.hp / mh * 100)}%</span></div>
-    <div class="row" style="gap:6px" data-tip="<h4>Drill</h4>Training makes a dragon fight harder (up to +20% might at 100) and makes it likelier to survive a fight with another dragon (up to 30% less likely to die). It slips away slowly when the dragon does not train."><span class="small" style="width:52px">Drill</span><div style="flex:1">${bar((d.drill || 0) / 100, 'gold')}</div><span class="small num">${Math.round(d.drill || 0)}</span></div></div></div>`;
-  if (d.injury) h += `<div class="small bad" style="margin-top:4px">✚ ${esc(cap1(d.injury.name))}: −${Math.round(d.injury.might * 100)}% might${d.injury.speed ? `, −${Math.round(d.injury.speed * 100)}% speed` : ''} · heals in about ${Math.max(1, Math.round(d.injury.left / 30))} months <span class="dim">(fastest in an eyrie)</span></div>`;
+  let h = `<div class="rd-card${d.injury ? ' hurt' : ''}"><div class="rd-head">
+    <canvas class="portrait clickable" data-act="ridGo:${d.id}" data-dp="${d.id}" width="264" height="192" data-tip="Show ${esc(d.name)} on the map"></canvas>
+    <div class="rd-id"><div class="rd-name clickable" data-act="ridGo:${d.id}" data-tip="Show on the map">${esc(d.name)}</div><div class="rd-epi">${esc(d.epithet)}</div>
+      <div class="rd-facts"><span>${dragonClassName(d)}</span><span>${d.age} years</span><span data-tip="<h4>${TEMPERS[d.temper].name}</h4>${esc(TEMPERS[d.temper].desc)}">${TEMPERS[d.temper].name}</span></div>
+      <div class="rd-state">${dragonStateText(d)}</div></div>
+    <div class="rd-might" data-tip="${esc(MIGHT_TIP)}"><small>Might</small><b>${shownMight(d)}</b></div></div>`;
+  h += `<div class="rd-meters">${meter('Health', bar(d.hp / mh, 'hp'), Math.round(d.hp / mh * 100) + '%')}${meter('Drill', bar((d.drill || 0) / 100, 'gold'), `${Math.round(d.drill || 0)} <small class="dim">/ 100</small>`, DRILL_TIP)}</div>`;
+  if (d.injury) { const m = Math.max(1, Math.round(d.injury.left / 30)); h += `<div class="rd-wound">✚ <b>${esc(cap1(d.injury.name))}</b>: −${pct(d.injury.might)} might${d.injury.speed ? `, −${pct(d.injury.speed)} speed` : ''}. Heals in about ${m} month${m > 1 ? 's' : ''}, fastest in an eyrie.</div>`; }
   if (d.rider < 0) {
-    if (dragonClass(d) === 'hatchling') h += '<div class="small dim" style="margin-top:6px">A hatchling: too young to bond. It grows up at 15.</div>';
-    else h += `<div class="btnrow"><span class="small warn">Unbonded.</span><button class="btn sm primary" data-act="ridBond:${d.id}" ${canBond(S.player, d) ? '' : 'disabled'} data-tip="${esc(kindlingTip(d))}">Rite of Kindling (${RITE_COST} gold)…</button></div>`;
+    if (dragonClass(d) === 'hatchling') h += '<div class="rd-sec"><div class="rd-note">A hatchling, too young to bond. It can take a rider once it grows up, at 15.</div></div>';
+    else { const n = kindlingPeople(S.player, d).length; h += `<div class="rd-sec rd-bond"><div><b class="warn">No rider</b><div class="rd-note">${n ? `${n} candidate${n > 1 ? 's' : ''} may face ${esc(d.name)}.` : 'No candidate may face it now.'}</div></div><button class="btn primary big" data-act="ridBond:${d.id}" ${canBond(S.player, d) ? '' : 'disabled'} data-tip="${esc(kindlingTip(d))}">Rite of Kindling · ${RITE_COST} gold</button></div>`; }
     return h + '</div>';
   }
   // training
   const block = trainBlock(d), partner = d.training && sparPartner(d);
-  const tmode = (k, label) => `<button class="btn sm ${(d.training || '') === k ? 'on' : ''}" data-act="ridTrain:${d.id}:${k || 'off'}" data-tip="${esc(trainTip(k))}">${label}</button>`;
-  h += `<div class="rd-sub"><div class="row sp"><b class="small">Training</b><span class="small dim">${d.training ? (block ? `<span class="warn">paused: ${esc(block)}</span>` : partner ? `sparring with <b>${esc(partner.name)}</b> (×${SPAR_GAIN} progress)` : 'alone: train two dragons in one eyrie for faster progress') : 'resting'}</span></div>
-    <div class="tabs" style="margin:4px 0 0">${tmode('', 'Rest')}${tmode('light', `Light drills · ${TRAIN.light.cost}g/mo`)}${tmode('hard', `Hard training · ${TRAIN.hard.cost}g/mo`)}</div></div>`;
+  const opt = (k, name, sub) => `<button class="rd-opt ${(d.training || '') === k ? 'on' : ''}" data-act="ridTrain:${d.id}:${k || 'off'}" data-tip="${esc(trainTip(k))}"><b>${name}</b><small>${sub}</small></button>`;
+  const tst = d.training ? (block ? `<span class="warn">Paused: ${esc(block)}</span>` : partner ? `<span class="good">Sparring with ${esc(partner.name)}: ×${SPAR_GAIN} progress</span>` : 'Training alone. Two dragons in one eyrie learn faster.') : 'Resting. Drill slowly slips away.';
+  h += `<div class="rd-sec"><div class="rd-sh"><h4>Training</h4><span class="rd-note">${tst}</span></div><div class="rd-opts">${opt('', 'Rest', 'Free')}${opt('light', TRAIN.light.name, `${TRAIN.light.cost} gold/mo · ${pct(TRAIN.light.hurt)} risk`)}${opt('hard', TRAIN.hard.name, `${TRAIN.hard.cost} gold/mo · ${pct(TRAIN.hard.hurt)} risk`)}</div></div>`;
   // rider
-  const isRuler = c.id === r.ruler, L = loyalty(c), T = loyaltyTarget(c), [lw, lc] = loyaltyWord(L);
-  h += `<div class="rd-sub"><div class="row sp"><span><b>${esc(charName(c))}</b> <span class="tag">${isRuler ? 'Ruler' : c.id === r.heir ? 'Heir' : RANKS[charRank(c)].name}</span>${r.marshal === c.id ? ' <span class="tag gold">Wing-Marshal</span>' : ''}${c.fief >= 0 ? ` <span class="tag">Fief: ${esc(S.provinces[c.fief].name)}</span>` : ''}</span><span class="small dim">age ${c.age}${c.hurtUntil > S.day ? ' · <span class="warn">hurt</span>' : ''}</span></div>
-    <div class="row" style="gap:6px" data-tip="<h4>Rider skill ${c.skill} of ${MAX_SKILL}</h4>Each point makes the dragon fight 6% harder. Training earns experience toward the next point."><span class="small" style="width:52px">Skill ${c.skill}</span><div style="flex:1">${bar(c.skill >= MAX_SKILL ? 1 : (c.xp || 0) / drillNeed(c), 'violet')}</div><span class="small num">${c.skill >= MAX_SKILL ? 'max' : Math.round(c.xp || 0) + '/' + drillNeed(c)}</span></div>`;
+  const isRuler = c.id === r.ruler;
+  h += `<div class="rd-sec"><div class="rd-rider"><span class="nm">${esc(charName(c))}</span><span class="tag">${rankLabel(c)}</span>${r.marshal === c.id ? '<span class="tag gold">Wing-Marshal</span>' : ''}${c.fief >= 0 ? `<span class="tag">Fief: ${esc(S.provinces[c.fief].name)}</span>` : ''}<span class="rd-note age">age ${c.age}${c.hurtUntil > S.day ? ' · <span class="warn">hurt in a fall</span>' : ''}</span></div>`;
+  h += meter(`Skill ${c.skill}`, bar(c.skill >= MAX_SKILL ? 1 : (c.xp || 0) / drillNeed(c), 'violet'), c.skill >= MAX_SKILL ? 'max' : `${Math.round(c.xp || 0)} <small class="dim">/ ${drillNeed(c)} xp</small>`, `<h4>Rider skill ${c.skill} of ${MAX_SKILL}</h4>Each point makes the dragon fight 6% harder. Training earns experience toward the next point.`);
   if (!isRuler) {
-    h += `<div class="row" style="gap:6px" data-tipf="loyal:${c.id}"><span class="small" style="width:52px">Loyalty</span><div class="cbar" style="flex:1"><i style="width:${L}%;background:${loyaltyColor(L)}"></i><b style="left:${T}%"></b><u style="left:30%"></u></div><span class="small num ${lc}">${Math.round(L)} ${lw}</span><span class="small dim">ⓘ</span></div>`;
-    const fb = k => { const v = canFavor(S.player, c, k); const label = k === 'stipend' ? `Stipend (${stipendCost(r)}g)` : k === 'fief' ? (c.fief >= 0 ? 'Revoke fief' : 'Grant a fief…') : FAVORS[k].name; return `<button class="btn sm ${k === 'fief' && c.fief >= 0 ? 'danger' : ''}" data-act="ridFavor:${c.id}:${k}" ${v.ok ? '' : 'disabled'} data-tip="<h4>${FAVORS[k].name}</h4>${esc(FAVORS[k].tip(c))}${v.ok ? '' : `<div class=bad>${esc(v.why)}</div>`}">${label}</button>`; };
-    h += `<div class="btnrow" style="margin-top:4px">${['stipend', 'fief', 'marshal', 'marry', 'hostage'].map(fb).join('')}</div>`;
-  } else h += '<div class="small dim">Your ruler rides this dragon. The crown does not plot against itself.</div>';
+    const Lv = loyalty(c), T = loyaltyTarget(c), [lw, lc] = loyaltyWord(Lv);
+    h += `<div class="rd-m" data-tipf="loyal:${c.id}"><span class="l">Loyalty</span><div class="cbar"><i style="width:${Lv}%;background:${loyaltyColor(Lv)}"></i><b style="left:${T}%"></b><u style="left:30%"></u></div><span class="v ${lc}">${Math.round(Lv)} <small>${lw}</small> <span class="dim">ⓘ</span></span></div>`;
+    const fb = k => {
+      const v = canFavor(S.player, c, k), revoke = k === 'fief' && c.fief >= 0;
+      return `<button class="rd-opt ${revoke ? 'danger' : ''}" data-act="ridFavor:${c.id}:${k}" ${v.ok ? '' : 'disabled'} data-tip="<h4>${FAVORS[k].name}</h4>${esc(FAVORS[k].tip(c))}${v.ok ? '' : `<div class=bad>${esc(v.why)}</div>`}"><b>${revoke ? 'Revoke fief' : FAV_LABEL[k]}</b><small>${revoke ? esc(S.provinces[c.fief].name) : FAV_COST[k](r)}</small></button>`;
+    };
+    h += `<div class="rd-sh" style="margin:12px 0 6px"><h4>Favours</h4><span class="rd-note">to keep ${esc(c.name)} loyal</span></div><div class="rd-favs">${['stipend', 'fief', 'marshal', 'marry', 'hostage'].map(fb).join('')}</div>`;
+  } else h += '<div class="rd-note" style="margin-top:8px">Your ruler rides this dragon. The crown does not plot against itself.</div>';
   return h + '</div></div>';
 }
-const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
 function trainTip(k) {
   if (!k) return '<h4>Rest</h4>No training. Drill slips away slowly (−0.4 a month).';
   const T = TRAIN[k];
@@ -439,48 +461,56 @@ function kindlingTip(d) {
 }
 
 function ridersWorld() {
-  const all = livingDragons().filter(d => d.owner !== WILD || d.known[S.player]);
-  const unknown = livingDragons().length - all.length;
+  const alive = livingDragons(), all = alive.filter(d => d.owner !== WILD || d.known[S.player]);
+  const unknown = alive.filter(d => d.owner === WILD && !d.known[S.player]);
   const row = d => {
-    const c = riderOf(d), own = d.owner === S.player, mh = dragonMaxHp(d);
-    const owner = d.owner === WILD ? `<span class="bad">Wild${d.renegade != null && (charById(d.renegade) || {}).alive ? ' · renegade' : ''}</span>` : `${herImg(d.owner, 18, 21)} ${esc(realmName(d.owner))}`;
-    return `<tr class="${own ? 'me' : ''}"><td><span class="clickable" data-act="ridGo:${d.id}"><b>${esc(d.name)}</b> <i class="dim">${esc(d.epithet)}</i></span></td><td>${owner}</td><td>${dragonClassName(d)}, ${d.age}</td><td>${TEMPERS[d.temper].name}</td>
-      <td class="num">${Math.round(dragonMight(d) * (d.rider >= 0 ? riderMult(d) : 1))}</td><td style="min-width:80px">${bar(d.hp / mh, 'hp')}</td><td class="small">${d.injury ? `<span class="bad">${esc(cap1(d.injury.name))}</span>` : '—'}</td><td class="num">${Math.round(d.drill || 0)}</td>
-      <td>${c ? `${esc(charName(c))} <span class="small dim">(${c.id === S.realms[d.owner].ruler ? 'ruler' : RANKS[charRank(c)].name.toLowerCase()}, skill ${c.skill})</span>` : d.owner === WILD ? '—' : '<span class="warn">unbonded</span>'}</td>
-      <td class="num">${own && c && c.id !== S.realms[S.player].ruler ? `<span style="color:${loyaltyColor(loyalty(c))}">${Math.round(loyalty(c))}</span>` : '—'}</td><td class="small dim">${dragonStateText(d)}</td></tr>`;
+    const c = riderOf(d), own = d.owner === S.player, mh = dragonMaxHp(d), rr = S.realms[d.owner];
+    const owner = d.owner === WILD ? `<span class="bad">Wild${d.renegade != null && (charById(d.renegade) || {}).alive ? ', renegade' : ''}</span>` : `<span class="rd-realm">${herImg(d.owner, 22, 26)} ${esc(realmName(d.owner))}</span>`;
+    return `<tr class="clickable ${own ? 'me' : ''}" data-act="ridGo:${d.id}"><td><div class="rd-dn"><canvas data-dp="${d.id}" width="120" height="88"></canvas><div><b>${esc(d.name)}</b><i>${esc(d.epithet)}</i></div></div></td><td>${owner}</td><td>${dragonClassName(d)}<div class="sub">${d.age} years · ${TEMPERS[d.temper].name}</div></td>
+      <td class="num big">${shownMight(d)}</td><td><div class="rd-hp">${bar(d.hp / mh, 'hp')}<span>${Math.round(d.hp / mh * 100)}%</span></div>${d.injury ? `<div class="sub bad">${esc(cap1(d.injury.name))}</div>` : ''}</td><td class="num">${Math.round(d.drill || 0)}</td>
+      <td>${c ? `${esc(charName(c))}<div class="sub">${rr && c.id === rr.ruler ? 'Ruler' : RANKS[charRank(c)].name}, skill ${c.skill}</div>` : d.owner === WILD ? '<span class="dim">—</span>' : '<span class="warn">No rider</span>'}</td>
+      <td class="num">${own && c && c.id !== S.realms[S.player].ruler ? `<b style="color:${loyaltyColor(loyalty(c))}">${Math.round(loyalty(c))}</b>` : '<span class="dim">—</span>'}</td><td class="sub">${dragonStateText(d)}</td></tr>`;
   };
   const groups = [['Your dragons', all.filter(d => d.owner === S.player)], ['Dragons of other realms', all.filter(d => d.owner >= 0 && d.owner !== S.player).sort((a, b) => a.owner - b.owner || b.age - a.age)], ['Wild dragons', all.filter(d => d.owner === WILD)]];
-  let h = '<table class="rd-table"><thead><tr><th>Dragon</th><th>Realm</th><th>Age</th><th>Temper</th><th>Might</th><th>Health</th><th>Wound</th><th>Drill</th><th>Rider</th><th>Loyalty</th><th>Doing</th></tr></thead><tbody>';
-  for (const [t, list] of groups) if (list.length) h += `<tr class="grp"><td colspan="11">${t} (${list.length})</td></tr>` + list.map(row).join('');
+  let h = '<table class="rd-table"><thead><tr><th>Dragon</th><th>Realm</th><th>Age</th><th class="num">Might</th><th>Health</th><th class="num">Drill</th><th>Rider</th><th class="num">Loyalty</th><th>Doing</th></tr></thead><tbody>';
+  for (const [t, list] of groups) if (list.length) h += `<tr class="grp"><td colspan="9">${t} <span class="dim">(${list.length})</span></td></tr>` + list.map(row).join('');
+  const rumoured = unknown.filter(d => d.rumor && d.rumor[S.player] != null), hidden = unknown.length - rumoured.length;
+  if (unknown.length) h += `<tr class="grp"><td colspan="9">Unknown wyrms <span class="dim">(${unknown.length})</span></td></tr>` + rumoured.map(d => {
+    const p = d.rumor[S.player];
+    return `<tr class="clickable" data-act="ridProv:${p}"><td><div class="rd-dn"><div class="rd-q">?</div><div><b class="dim">An unknown wyrm</b></div></div></td><td colspan="8" class="sub">Rumoured near <span class="gold">${esc(S.provinces[p].name)}</span>. Click to look there.</td></tr>`;
+  }).join('') + (hidden ? `<tr><td><div class="rd-dn"><div class="rd-q">?</div><div><b class="dim">${rumoured.length ? `${hidden} more` : hidden} unknown wyrm${hidden > 1 ? 's' : ''}</b></div></div></td><td colspan="8" class="sub">Hidden in lairs no one has found. Explore the wilds, and rumours will come.</td></tr>` : '');
   h += '</tbody></table>';
-  if (unknown) h += `<p class="small dim">${unknown} more dragon${unknown > 1 ? 's' : ''} hide in lairs no one has found.</p>`;
-  const eggs = (S.eggs || []).length, dead = S.dragons.filter(d => d.state === 'dead');
-  if (eggs) h += `<p class="small">${icon('egg')} ${eggs} egg${eggs > 1 ? 's' : ''} in the warmth.</p>`;
-  if (dead.length) h += `<h3 class="rd-h">The Fallen (${dead.length})</h3><div class="rd-cands">${dead.map(d => `<div class="rd-cand">${icon('skull')}<b>${esc(d.name)}</b><span class="small dim">${esc(d.diedHow || 'dead')}, ${shortDate(d.diedDay || S.day)}</span></div>`).join('')}</div>`;
+  const eggs = (S.eggs || []).length, dead = S.dragons.filter(d => d.state === 'dead').sort((a, b) => (b.diedDay || 0) - (a.diedDay || 0));
+  if (eggs) h += `<div class="rd-h"><h3>${icon('egg')} Eggs</h3><span class="rd-note">${eggs} egg${eggs > 1 ? 's' : ''} in the warmth, waiting to hatch.</span></div>`;
+  if (dead.length) h += `<div class="rd-h"><h3>The Fallen <span class="dim">(${dead.length})</span></h3></div><div class="rd-cands">${dead.map(d => `<div class="rd-cand"><div class="nm">${icon('skull')} ${esc(d.name)} <i class="dim">${esc(d.epithet)}</i></div><div class="ln">${esc(cap1(d.diedHow || 'slain'))}, ${shortDate(d.diedDay || S.day)}</div></div>`).join('')}</div>`;
   return h;
 }
 
+const LOYALTY_FACTORS = [['Every rider starts at', '40'], ['Rank: royal kin, noble, commoner', '+25, +5, −10'], ['The law of the wing', '+10, 0, −8'], ["The ruler's diplomacy", '±3 a point from 2'], ['The ruler rides a dragon too', '+8'], ['Prestige', 'up to ±10'], ['Stability', '±4 a point'], ['Their own nature', '−12 to +10'], ['Holds a fief', '+20'], ['Wing-Marshal', '+15'], ['Rides an elder or ancient wyrm', '−6'], ['Skill 5 or more', '−4'], ['War exhaustion', 'up to −12'], ['Unpaid stipends (debt)', '−12']];
 function ridersLaw() {
   const r = S.realms[S.player], cur = riderLaw(r);
-  let h = '<p class="small" style="margin-top:0">Who may stand before a dragon in the Rite of Kindling, or walk into a wild dragon\'s lair? A narrow law gives few candidates but loyal riders; a wide one finds the dragons more willing riders, who owe the crown less. The ruler and the heir may always ride.</p><div class="rd-laws">';
+  let h = '<p class="rd-intro">Who may stand before a dragon in the Rite of Kindling, or walk into a wild dragon\'s lair? A narrow law gives few candidates but loyal riders. A wide one finds the dragons more willing riders, who owe the crown less. The ruler and the heir may always ride.</p><div class="rd-laws">';
   for (const k of LAW_ORDER) {
     const L = RIDER_LAWS[k], v = canChangeLaw(r.id, k);
-    h += `<div class="rd-law ${k === cur ? 'on' : ''}"><h3>${L.name}</h3><div class="small dim">${L.short}</div><p class="small">${L.desc}</p>
+    h += `<div class="rd-law ${k === cur ? 'on' : ''}"><h3>${L.name}</h3><div class="who">${L.short}</div><p>${L.desc}</p>
       <div class="kv"><span>Candidates each year</span><span>${Object.entries(L.pool).map(([rk, n]) => `${n} ${RANKS[rk].name.toLowerCase()}`).join(', ')}</span></div>
-      <div class="kv"><span>Chance in the Kindling</span><span class="${L.bond ? 'good' : ''}">${L.bond ? '+' + Math.round(L.bond * 100) + '%' : '—'}</span></div>
-      <div class="kv"><span>Chance to tame</span><span class="${L.tame ? 'good' : ''}">${L.tame ? '+' + Math.round(L.tame * 100) + '%' : '—'}</span></div>
+      <div class="kv"><span>Chance in the Kindling</span><span class="${L.bond ? 'good' : ''}">${L.bond ? '+' + pct(L.bond) : '—'}</span></div>
+      <div class="kv"><span>Chance to tame a wild dragon</span><span class="${L.tame ? 'good' : ''}">${L.tame ? '+' + pct(L.tame) : '—'}</span></div>
       <div class="kv"><span>Riders' loyalty</span><span class="${L.loyal > 0 ? 'good' : L.loyal < 0 ? 'bad' : ''}">${L.loyal ? signed(L.loyal, 0) : '—'}</span></div>
       <div class="kv"><span>Risk that a disloyal rider rises</span><span class="${L.risk > 1 ? 'bad' : L.risk < 1 ? 'good' : ''}">×${L.risk}</span></div>
-      <div class="btnrow">${k === cur ? '<span class="gold">✔ The law of your realm</span>' : `<button class="btn sm primary" data-act="ridLaw:${k}" ${v.ok ? '' : 'disabled'} data-tip="${esc(`<h4>Proclaim ${L.name}</h4>Costs ${LAW_CHANGE_COST} Crown points; the law can then not change for ${LAW_CHANGE_YEARS} years. ${LAW_ORDER.indexOf(k) > LAW_ORDER.indexOf(cur) ? 'Widening the law angers the nobility: stability −1, and royal and noble riders −8 loyalty for three years.' : 'Riders the new law excludes keep their dragons, but take it badly: −20 loyalty for five years.'}`)}${v.ok ? '' : `<div class=bad>${esc(v.why)}</div>`}">Proclaim (${LAW_CHANGE_COST} Crown)</button>`}</div></div>`;
+      <div class="act">${k === cur ? '<span class="cur">✔ The law of your realm</span>' : `<button class="btn primary big" data-act="ridLaw:${k}" ${v.ok ? '' : 'disabled'} data-tip="${esc(`<h4>Proclaim ${L.name}</h4>Costs ${LAW_CHANGE_COST} Crown points; the law can then not change for ${LAW_CHANGE_YEARS} years. ${LAW_ORDER.indexOf(k) > LAW_ORDER.indexOf(cur) ? 'Widening the law angers the nobility: stability −1, and royal and noble riders −8 loyalty for three years.' : 'Riders the new law excludes keep their dragons, but take it badly: −20 loyalty for five years.'}`)}${v.ok ? '' : `<div class=bad>${esc(v.why)}</div>`}">Proclaim · ${LAW_CHANGE_COST} Crown</button>${v.ok ? '' : `<div class="rd-note bad">${esc(v.why)}</div>`}`}</div></div>`;
   }
-  h += '</div>';
-  h += `<h3 class="rd-h">How loyalty works</h3><p class="small">Every rider but the ruler has a loyalty from 0 to 100 that drifts each month toward a target made of their rank, the law, the ruler's diplomacy, prestige, stability, war exhaustion and debt, their own nature, and the favours you grant them (hover a rider's loyalty to see it all). Below 30 a rider may start to plot: you are warned once, and can buy them back, arrest them or let it be. A rider who plots again within three years rebels: they fly their dragon to a rival crown, or turn renegade and raid your lands. Their fief, if they had one, rises in revolt.</p>`;
-  return h;
+  h += '</div><div class="rd-cols">';
+  h += `<div class="rd-ref"><div class="rd-h"><h3>How loyalty works</h3></div><p>Every rider but the ruler has a loyalty from 0 to 100. Each month it drifts toward a target made of these parts (hover a rider's loyalty to see theirs):</p>${LOYALTY_FACTORS.map(([n, v]) => `<div class="kv"><span>${n}</span><span>${v}</span></div>`).join('')}
+    <p>Below <b>30</b> a rider may start to plot, more often the lower they fall and the wider the law. You are warned once, and can buy them back, arrest them or let it be. A rider who plots again within three years <b class="bad">rebels</b>: they fly their dragon to a rival crown, or turn renegade and raid your lands, and their fief rises in revolt.</p></div>`;
+  h += `<div class="rd-ref"><div class="rd-h"><h3>Favours</h3></div><p>Grant them from a rider's card in the Your Dragons tab.</p>${['stipend', 'fief', 'marshal', 'marry', 'hostage'].map(k => `<div class="rd-fv"><div class="hd"><b>${FAVORS[k].name}</b><span class="c">${FAV_COST[k](r)}</span></div><div>${FAVORS[k].tip({ name: 'a rider' })}</div></div>`).join('')}</div>`;
+  return h + '</div>';
 }
 
 /* ------------------------------------------------------------ actions */
 ACT.riders = () => ridersModal();
 ACT.ridTab = k => { UI.ridTab = k; renderRiders(); };
+ACT.ridProv = p => { closeModal(); ACT.goProv(+p); };
 ACT.ridGo = id => { const d = dragonById(+id); if (!d) return; closeModal(); ACT.selDragon(d.id, 'go'); };
 ACT.ridBond = id => { const d = dragonById(+id); if (d) swapModal(() => bondModal(d)); };
 ACT.ridTrain = (id, k) => { const d = dragonById(+id); if (!d || d.owner !== S.player) return; setTraining(d, k === 'off' ? null : k); renderRiders(); };
