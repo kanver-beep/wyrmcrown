@@ -202,6 +202,7 @@ function wildLairTick(d) {
 function dragonDies(d, killer, how) {
   if (d.state === 'dead') return;
   const owner = d.owner;
+  if (S.realms[owner]) S.realms[owner].dLost = (S.realms[owner].dLost || 0) + 1; // dragons a realm has lost (missions)
   detachFromArmy(d);
   for (const b of S.battles) for (const s of b.sides) s.dragons = s.dragons.filter(x => x !== d.id);
   d.state = 'dead'; d.hp = 0; d.battle = -1; d.diedDay = S.day; d.diedHow = how; d.training = null; d.injury = null;

@@ -268,7 +268,7 @@ function newGame(playerKey) {
         let c;
         if (dd.rider.ruler) c = charById(r.ruler); else if (dd.rider.heir) c = charById(r.heir);
         else c = newChar(ri, 'rider', { name: dd.rider.name, title: dd.rider.title, age: dd.rider.age, skill: dd.rider.skill });
-        c.skill = dd.rider.skill; c.dragon = d.id; d.rider = c.id; d.state = 'idle';
+        c.skill = dd.rider.skill; if (dd.rider.rank) c.rank = dd.rider.rank; c.dragon = d.id; d.rider = c.id; d.state = 'idle';
       } else d.state = 'eyrie';
       S.realms.forEach((_, k) => { d.known[k] = true; });
     } else {

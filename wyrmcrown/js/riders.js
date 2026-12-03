@@ -34,9 +34,10 @@ const DOC_CHANGE_DAYS = 90;
 /* ------------------------------------------------------------ realm statuses
    Burdens a realm starts with that only its own missions can lift, one stage at a time.
    r.status[key] is the stage (missing: lifted). A stage may limit the battle doctrines (docs)
-   or the laws of the wing (laws) the realm may choose; lift lists the missions, last stage first. */
+   or the laws of the wing (laws) the realm may choose; lift lists the missions, last stage first,
+   and alt any mission that lifts it all at once. */
 const STATUSES = {
-  emberOath: { name: 'The Ember Oath', icon: 'fire', lift: ['oathCount', 'oathUnsay'],
+  emberOath: { name: 'The Ember Oath', icon: 'fire', lift: ['oathCount', 'oathWithdraw'], alt: ['oathConquer'],
     desc: 'On the pyres of the Red Decade the riders of the Ember Throne swore that no Caldrian dragon would ever turn from a fight. The oath binds every rider who has flown since.',
     stages: [null,
       { short: 'Loosened', rule: 'Your riders may fight Bold or To the death, never Cautious.', docs: ['bold', 'reckless'] },
@@ -80,8 +81,10 @@ function initStatuses() {
 // a few words for tooltips: the status, its stage and how it is lifted
 function statusTip(rid, k) {
   const st = STATUSES[k], n = statusStage(rid, k), s = st.stages[n], r = S.realms[rid], tree = treeOf(r);
-  const steps = st.lift.map((id, i) => { const m = tree.byId[id]; if (!m) return ''; const ms = missionStatus(r, m); return `<div class="kv"><span>${i + 1}. ${esc(mtitle(m, r))}</span><span class="${ms === 'done' ? 'good' : ms === 'ready' ? 'warn' : 'dim'}">${ms === 'done' ? '✔ fulfilled' : ms === 'ready' ? 'ready' : ms === 'locked' ? 'locked' : 'open'}</span></div>`; }).join('');
-  return `<h4>${st.name}</h4><div class="dim small">Stage ${n} of ${st.stages.length - 1}: ${s.short}</div><p style="margin:4px 0">${st.desc}</p><div class="warn">${s.rule}</div><div class="sep"></div><div class="small dim">Lifted a stage at a time by missions:</div>${steps}`;
+  const line = (id, pre) => { const m = tree.byId[id]; if (!m) return ''; const ms = missionStatus(r, m); return `<div class="kv"><span>${pre}${esc(mtitle(m, r))}</span><span class="${ms === 'done' ? 'good' : ms === 'ready' ? 'warn' : 'dim'}">${{ done: '✔ fulfilled', ready: 'ready', locked: 'locked', lost: 'out of reach' }[ms] || 'open'}</span></div>`; };
+  const steps = st.lift.map((id, i) => line(id, `${i + 1}. `)).join('');
+  const alt = (st.alt || []).map(id => line(id, '')).join('');
+  return `<h4>${st.name}</h4><div class="dim small">Stage ${n} of ${st.stages.length - 1}: ${s.short}</div><p style="margin:4px 0">${st.desc}</p><div class="warn">${s.rule}</div><div class="sep"></div><div class="small dim">Lifted a stage at a time by missions:</div>${steps}${alt ? `<div class="small dim" style="margin-top:4px">Or lifted all at once by:</div>${alt}` : ''}`;
 }
 
 // a status as a row (Court panel, Dragonriders window): icon, name, stage pips; a click opens its next mission

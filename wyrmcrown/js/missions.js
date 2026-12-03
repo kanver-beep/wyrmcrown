@@ -107,13 +107,30 @@ const MG = {
   binding: () => ({ t: 'The Second Binding is complete', ok: () => S.flags.bindingEnded === 'done', lost: () => S.flags.bindingEnded === 'broken', p: () => `${Math.floor(S.flags.binding || 0)}%` }),
   fewDragons: n => ({ t: `No more than ${n} dragons alive in Aurath`, ok: () => livingDragons().length <= n, p: () => `${livingDragons().length} alive` }),
   year: y => ({ t: `The year ${y} AC has come`, ok: () => curYear() >= y, p: () => `${curYear()} AC` }),
-  loyal: n => {
-    const avg = r => { const rs = realmRiders(r.id).filter(c => c.id !== r.ruler); return rs.length ? Math.round(rs.reduce((s, c) => s + loyalty(c), 0) / rs.length) : null; };
-    return { t: `Your riders' loyalty averages ${n} (the ruler not counted)`, ok: r => avg(r) != null && avg(r) >= n, p: r => (avg(r) == null ? 'no riders' : `${avg(r)}/${n}`) };
+  // riders of the realm (riders.js loads later, so nothing here runs before a game starts)
+  loyalAll: n => {
+    const low = r => { const rs = realmRiders(r.id).filter(c => c.id !== r.ruler); return rs.length ? Math.min(...rs.map(c => Math.round(loyalty(c)))) : null; };
+    return { t: `Every rider is loyal to ${n} or more (the ruler not counted)`, ok: r => low(r) != null && low(r) >= n, p: r => (low(r) == null ? 'no riders' : `lowest ${low(r)}`) };
   },
-  law: (k, yrs = 0) => ({ t: () => (yrs ? `${RIDER_LAWS[k].name} has been the law for ${yrs} years` : `The law of the wing is ${RIDER_LAWS[k].name}`), // riders.js loads later
-    ok: r => riderLaw(r) === k && (!yrs || (r.lawChanged != null && S.day - r.lawChanged >= yrs * DPY)),
-    p: r => (riderLaw(r) !== k ? RIDER_LAWS[riderLaw(r)].name : yrs ? `${Math.floor((S.day - (r.lawChanged || S.day)) / DPY)}/${yrs} years` : '✔') }),
+  highborn: n => {
+    const cnt = r => realmRiders(r.id).filter(c => charRank(c) !== 'common').length;
+    return { t: `${n} riders of royal or noble blood`, ok: r => cnt(r) >= n, p: r => `${cnt(r)}/${n}` };
+  },
+  noCommon: () => {
+    const cnt = r => realmRiders(r.id).filter(c => charRank(c) === 'common').length;
+    return { t: 'No rider of common birth flies for you', ok: r => cnt(r) === 0, p: r => `${cnt(r)} common-born` };
+  },
+  onlyRoyal: () => {
+    const cnt = r => realmRiders(r.id).filter(c => charRank(c) !== 'royal').length;
+    return { t: 'No rider outside the royal house flies for you', ok: r => cnt(r) === 0, p: r => `${cnt(r)} outside it` };
+  },
+  royalMight: f => {
+    const share = r => { const ds = realmDragons(r.id), all = ds.reduce((m, d) => m + dragonMight(d), 0); return all ? ds.filter(d => d.rider >= 0 && charRank(charById(d.rider)) === 'royal').reduce((m, d) => m + dragonMight(d), 0) / all : 0; };
+    return { t: `The royal house's riders hold ${Math.round(f * 100)}% of the might of all your dragons, ridden or not`, ok: r => share(r) >= f, p: r => `${Math.round(share(r) * 100)}%` };
+  },
+  lostDragons: n => ({ t: n === 1 ? 'Lose a dragon' : `Lose ${n} of your dragons`, ok: r => (r.dLost || 0) >= n, p: r => `${r.dLost || 0}/${n}` }),
+  // a realm status not yet lifted: lost once another mission lifts it, so the other way out lets this one pass
+  bound: k => ({ t: () => `${STATUSES[k].name} still binds you`, ok: r => statusStage(r.id, k) > 0, lost: r => statusStage(r.id, k) <= 0 }),
   any: (...gs) => ({ t: r => gs.map((g, i) => (i ? lcJoin(gtext(g, r)) : gtext(g, r))).join(', or '), ok: r => gs.some(g => g.ok(r)),
     lost: r => gs.every(g => g.lost && g.lost(r)), prov: r => { for (const g of gs) if (g.prov) { const p = g.prov(r); if (p >= 0) return p; } return -1; } }),
 };
@@ -173,6 +190,10 @@ const MR = {
   status: (k, to) => ({ t: () => (to > 0 ? `<b>${STATUSES[k].name}</b> weakens: ${STATUSES[k].stages[to].rule}` : `<b>${STATUSES[k].name}</b> is lifted for good`),
     s: () => (to > 0 ? `${STATUSES[k].name}: weakened` : `${STATUSES[k].name}: lifted`), mod: 1, f: r => lowerStatus(r.id, k, to) }),
   stabLoss: (n, why) => ({ t: `${why}: −${n} stability`, s: `−${n} stability`, cost: true, f: r => { r.stability = Math.max(-3, r.stability - n); } }),
+  prestigeLoss: (n, why) => ({ t: `${why}: −${n} prestige`, s: `−${n} prestige`, cost: true, f: r => { r.prestige = clamp(r.prestige - n, -100, 100); } }),
+  // orders the riders to a battle doctrine at once, past any wait (riders.js)
+  doctrine: k => ({ t: () => `Your riders are ordered to fight ${DOCTRINES[k].name} (${DOCTRINES[k].short.toLowerCase()}); new orders wait ${DOC_CHANGE_DAYS} days`, s: () => DOCTRINES[k].name,
+    f: r => { r.doctrine = k; r.docDay = S.day; log(`${r.short} orders its riders: ${DOCTRINES[k].name} (${DOCTRINES[k].short.toLowerCase()}).`, 'info', [r.id]); } }),
   army: (regs, name) => ({ t: `${name}: ${regsText(regs)} regiments, raised free in your capital`, s: `${regsCount(regs)} regiments`,
     f: r => { const list = []; for (const [t, n] of Object.entries(regs)) for (let i = 0; i < n; i++) list.push({ t, men: UNITS[t].men }); const a = createArmy(r.id, r.capital, list); a.name = name; } }),
   candidate: () => ({ t: 'A gifted would-be rider joins your court (skill 5)', s: 'Rider',
@@ -188,6 +209,8 @@ const rshort = (w, r) => (typeof w.s === 'function' ? w.s(r) : w.s || '');
 
 /* ------------------------------------------------------------ the trees of the great realms */
 // each mission: { id, x (column 0–4), y (row), req: [ids], t: title, ic: icon, d: story, g: [goals], w: [rewards], fin: the crowning mission }
+// all of a realm's old lands, without the claims a conquest mission would grant
+const quietLands = k => ({ ...MG.lands(k, 1), claim: null, claimTxt: null });
 const MISSION_TREES = {
   caldria: { name: 'The Ember Throne', intro: `Queen Ysolde rides the oldest bonded dragon alive and dreams of the Concord. Her court remembers the Red Decade; Orreth remembers it better.`, ms: [
     { id: 'wings', x: 0, y: 0, t: 'Wings of the Ember Throne', ic: 'dragon', d: `Three riders fly above Aurenhall. Let every court in Aurath count them.`, g: [MG.wings(3), MG.stab(1)], w: [MR.pts(100), MR.mod('Riders of the Ember Throne', { morale: 0.1, swordM: 1 })] },
@@ -206,10 +229,12 @@ const MISSION_TREES = {
     { id: 'amber', x: 5, y: 1, req: ['brenn'], t: 'Ambervale Remembers', ic: 'flag', d: `The Dukes of Ambervale swore to the Ember Throne and then learned to count. Remind them.`, g: [MG.any(MG.ally('ambervale'), MG.own('cap:ambervale'))], w: [MR.income(12), MR.envoy(100), MR.mod('Saltmarch Tolls', { prod: 0.1, tax: 0.05 })] },
     { id: 'corsairs', x: 5, y: 2, req: ['amber'], t: 'Smoke the Corsairs', ic: 'fire', d: `Maren Blackwake's corsairs raid the Caldrian coast every summer. Every summer, the Throne looks weaker for it.`, g: [MG.wars(2)], w: [MR.income(12), MR.mod('Lords of the Western Sea', { mp: 0.2, fl: 3 }), MR.prestige(25)], uc: 'brinehold' },
     { id: 'spire', x: 4, y: 3, req: ['greencrown', 'glass'], t: 'Break the Spire', ic: 'wards', d: `Orreth Spire has never fallen. It has never faced the Ember Throne with its whole heart.`, g: [MG.own('cap:orreth')], w: [MR.pacify('orreth'), MR.adv('arcana', 2), MR.aether(300), MR.mod('Spoils of the Spire', { aether: 0.3, dmg: 0.1 })] },
-    { id: 'oathCount', x: 1, y: 0, t: 'Count the Fallen', ic: 'skull', d: `The Ember Oath was sworn on the pyres of the Red Decade: no Caldrian rider turns from a fight. Before the Throne may ask its riders to live, it must show the realm that it can win without burning them.`, g: [MG.year(1112), MG.stab(2), MG.prestige(40), MG.wars(1)], w: [MR.status('emberOath', 1), MR.stabLoss(1, 'The old riders call it cowardice')] },
-    { id: 'oathUnsay', x: 1, y: 1, req: ['oathCount'], t: 'Unsay the Ember Oath', ic: 'fire', d: `Only a ruler who has outdone the oath-takers may unsay their oath. Win as the Red Decade never could, with a full wing still flying, and let the Throne's riders come home.`, g: [MG.year(1125), MG.stab(3), MG.prestige(70), MG.wings(4), MG.wars(3)], w: [MR.status('emberOath', 0), MR.prestige(20), MR.stabLoss(1, 'The last oath-takers walk out of court')] },
-    { id: 'oldHouses', x: 1, y: 2, t: 'The Old Houses Return', ic: 'political', d: `The Open Kindling put smiths' sons and shepherds' daughters on dragons. They owe the Throne nothing, and the great houses that once rode want their right back. Win the houses, and the law may begin to narrow.`, g: [MG.year(1110), MG.stab(2), MG.loyal(50), MG.gold(300)], w: [MR.status('openKindling', 1), MR.crown(80)] },
-    { id: 'emberBlood', x: 1, y: 3, req: ['oldHouses'], t: 'Blood of the Ember Throne', ic: 'crown', d: `The first riders of the Concord were all of the royal blood. Rule eight years under the Right of the Nobility, keep the riders loyal, and the court will let the Rite close to all but the Throne's own kin.`, g: [MG.law('noble', 8), MG.loyal(55), MG.prestige(50), MG.stab(2)], w: [MR.status('openKindling', 0), MR.prestige(15)] },
+    // the Ember Oath: given up at a price (Count the Fallen, then Withdrawal) or fulfilled by conquest; one way out lets the other pass
+    { id: 'oathConquer', x: 1, y: 0, t: 'Unsay the Ember Oath: Conquer', ic: 'war', d: `The oath-takers swore to fight until the enemies of the Ember Throne were ash. Make it true. Take every province Orreth, Sylvaine, Hrothmark and Merrowgate held when the chronicle opened, with riders who would follow you anywhere, and the oath is fulfilled rather than broken.`, g: [MG.bound('emberOath'), MG.stab(2), MG.loyalAll(80), quietLands('orreth'), quietLands('sylvaine'), quietLands('hrothmark'), quietLands('merrowgate')], w: [MR.status('emberOath', 0), MR.prestige(30)] },
+    { id: 'oathCount', x: 1, y: 1, t: 'Count the Fallen', ic: 'skull', d: `The Ember Oath was sworn on the pyres of the Red Decade: no Caldrian rider turns from a fight. The court will not hear a word against it until new pyres are lit, and someone dares to count the dragons the oath has cost.`, g: [MG.year(1110), MG.stab(1), MG.lostDragons(2)], w: [MR.status('emberOath', 1)] },
+    { id: 'oathWithdraw', x: 1, y: 2, req: ['oathCount'], t: 'Unsay the Ember Oath: Withdrawal', ic: 'fire', d: `Call the riders home and order them to live. The court will call it cowardice, the old riders worse, and every rival will hear that the Ember Throne has lost its nerve. But the dragons will still be flying.`, g: [MG.bound('emberOath')], ai: r => !inAnyWar(r.id) && r.stability >= 1, w: [MR.status('emberOath', 0), MR.doctrine('cautious'), MR.stabLoss(3, 'The court calls it cowardice'), MR.prestigeLoss(50, 'Every rival hears that the Ember Throne has lost its nerve')] },
+    { id: 'oldHouses', x: 1, y: 3, t: 'The Old Houses Return', ic: 'political', d: `The Open Kindling put smiths' sons and shepherds' daughters on dragons. They owe the Throne nothing, and the great houses that once rode want their right back. Fill the saddles with high blood, keep every rider loyal, and the law may begin to narrow.`, g: [MG.year(1110), MG.stab(2), MG.loyalAll(75), MG.gold(300), MG.any(MG.highborn(4), MG.noCommon())], w: [MR.status('openKindling', 1), MR.crown(80)] },
+    { id: 'emberBlood', x: 1, y: 4, req: ['oldHouses'], t: 'Blood of the Ember Throne', ic: 'crown', d: `The first riders of the Concord were all of the royal blood. When the dragons of the Ember Throne answer to the royal house again, by birth, by marriage or by the deaths of everyone else, the court will let the Throne close the Rite to all but its own.`, g: [MG.year(1120), MG.stab(2), MG.any(MG.onlyRoyal(), MG.royalMight(0.75))], w: [MR.status('openKindling', 0), MR.prestige(15)] },
   ] },
 
   orreth: { name: 'The Veiled Collegium', intro: `The archmagisters have no riders, and want none. They have more mage-circles than the rest of Aurath together, and a long memory of what dragons did to the world.`, ms: [
@@ -561,7 +586,7 @@ function monthlyMissions() {
     let stabNeed = 0, goldNeed = 0;
     for (const m of treeOf(r).ms) {
       const s = missionStatus(r, m);
-      if (s === 'ready') claimMission(r, m); else if (s === 'lost') skipMission(r, m);
+      if (s === 'ready') { if (!m.ai || m.ai(r)) claimMission(r, m); } else if (s === 'lost') skipMission(r, m); // m.ai: when the AI is willing to pay for it
       else if (s === 'open') {
         for (const g of m.g) if (g.stabNeed) stabNeed = Math.max(stabNeed, g.stabNeed);
         // only the treasury (and stability, raised above) stands in the way: it saves for it (aiEconomy, aiRecruit hold back)
