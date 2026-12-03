@@ -611,3 +611,34 @@ td.on .st-bar > i { background: linear-gradient(90deg, #a06a1a, #ffd870); }
 .ibsep { width: 1px; align-self: stretch; margin: 2px 3px; background: var(--line); }
 .btn.ib.on { background: linear-gradient(180deg, #4a7a2a, #22400e); border-color: #9ad070; box-shadow: 0 0 8px rgba(140,200,100,.45); }
 .btn.ib .bd { font-family: var(--fT); }
+/* riders: training and favours as picture tiles */
+.rd-tiles { display: grid; gap: 8px; }
+.rd-tiles.t3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rd-tiles.t5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.rd-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px 9px; border-radius: 9px; border: 1px solid #4a3920; cursor: pointer; text-align: center; color: var(--ink); font-family: var(--fB);
+  background: radial-gradient(ellipse at 50% 20%, rgba(96,68,32,.38), rgba(0,0,0,.38) 75%); transition: border-color .12s, background .12s, box-shadow .12s; }
+.rd-tile .ti { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(60,44,24,.9), rgba(16,12,8,.95)); border: 1px solid #6b5230; box-shadow: inset 0 0 8px rgba(0,0,0,.6); }
+.rd-tile .ti .ico { width: 26px; height: 26px; }
+.rd-tile .tt { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.rd-tile b { font-family: var(--fT); font-size: 12.5px; letter-spacing: .04em; color: #f2e2b6; font-weight: 600; line-height: 1.15; }
+.rd-tile .tc { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.rd-tile .pr { display: inline-flex; align-items: center; gap: 3px; font-size: 15.5px; color: #e0d0aa; white-space: nowrap; }
+.rd-tile .pr .ico { width: 15px; height: 15px; }
+.rd-tile .pr small { font-size: 12.5px; color: var(--ink-dim); }
+.rd-tile .pr.good { color: var(--green); }
+.rd-tile:hover:not(:disabled) { border-color: var(--gold); background: radial-gradient(ellipse at 50% 20%, rgba(130,92,40,.5), rgba(30,20,10,.45) 75%); }
+.rd-tile:hover:not(:disabled) .ti { border-color: var(--gold); }
+.rd-tile.on { border-color: var(--gold-2); background: radial-gradient(ellipse at 50% 20%, rgba(176,124,44,.6), rgba(70,46,16,.6) 75%); box-shadow: 0 0 12px rgba(240,190,90,.3); }
+.rd-tile.on .ti { border-color: var(--gold-2); box-shadow: 0 0 10px rgba(240,190,90,.5), inset 0 0 6px rgba(0,0,0,.5); }
+.rd-tile.on b { color: #fff4d4; }
+.rd-tile:disabled { cursor: not-allowed; }
+.rd-tile:disabled:not(.on) { opacity: .42; filter: grayscale(.5); }
+.rd-tile.danger { border-color: #8a3a2a; } .rd-tile.danger b { color: #ffb4a0; }
+/* wide tiles: the icon beside the text */
+.rd-tile.h { flex-direction: row; justify-content: flex-start; gap: 11px; padding: 8px 12px; text-align: left; }
+.rd-tile.h .ti { width: 40px; height: 40px; }
+.rd-tile.h .ti .ico { width: 23px; height: 23px; }
+.rd-tile.h .tt { align-items: flex-start; }
+.rd-tile.h .tc { justify-content: flex-start; }
+.rd-tile:not(.h) .tt { flex: 1; width: 100%; }
+.rd-tile:not(.h) .tc { margin-top: auto; }

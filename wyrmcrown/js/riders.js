@@ -381,7 +381,14 @@ const rankLabel = c => { const r = S.realms[c.realm]; return r && c.id === r.rul
 const shownMight = d => Math.round(dragonMight(d) * (d.rider >= 0 ? riderMult(d) : 1));
 const DRILL_TIP = '<h4>Drill</h4>Training makes a dragon fight harder (up to +20% might at 100) and likelier to survive a fight with another dragon (up to 30% less likely to die). It slips away slowly when the dragon rests.';
 const MIGHT_TIP = '<h4>Might</h4>How hard the dragon fights: its age and size, temper, health, wounds and drill, and its rider\'s skill (+6% a point).';
-const FAV_LABEL = { stipend: 'Stipend', fief: 'Grant a fief', marshal: 'Wing-Marshal', marry: 'Royal marriage', hostage: 'Kin at court' };
+const FAV_LABEL = { stipend: 'Stipend', fief: 'Fief', marshal: 'Marshal', marry: 'Marriage', hostage: 'Kin at court' };
+const FAV_ICON = { stipend: 'gold', fief: 'flag', marshal: 'prestige', marry: 'heart', hostage: 'temple' };
+// what a favour costs, as [resource icon, amount]
+const FAV_PRICE = { stipend: r => ['gold', stipendCost(r)], fief: () => ['flag', 'province'], marshal: () => ['crown', 25], marry: () => ['envoy', 75], hostage: () => ['sword', 40] };
+/* a picture tile: an icon in a ring, a name and a short cost line */
+const rdTile = (act, ic, name, cost, tip, { on = false, dis = false, cls = '' } = {}) =>
+  `<button class="rd-tile ${cls}${on ? ' on' : ''}" data-act="${act}" ${dis ? 'disabled' : ''} data-tip="${tip}"><span class="ti">${icon(ic)}</span><span class="tt"><b>${name}</b><span class="tc">${cost}</span></span></button>`;
+const priceTag = (ic, v) => `<span class="pr">${icon(ic)}${v}</span>`;
 const FAV_COST = { stipend: r => `${stipendCost(r)} gold`, fief: () => 'a province', marshal: () => '25 Crown', marry: () => '75 Envoy', hostage: () => '40 Sword' };
 function meter(label, barHtml, val, tip) { return `<div class="rd-m"${tip ? ` data-tip="${esc(tip)}"` : ''}><span class="l">${label}</span>${barHtml}<span class="v">${val}</span></div>`; }
 
@@ -433,9 +440,9 @@ function riderCard(d) {
   }
   // training
   const block = trainBlock(d), partner = d.training && sparPartner(d);
-  const opt = (k, name, sub) => `<button class="rd-opt ${(d.training || '') === k ? 'on' : ''}" data-act="ridTrain:${d.id}:${k || 'off'}" data-tip="${esc(trainTip(k))}"><b>${name}</b><small>${sub}</small></button>`;
+  const opt = (k, ic, name, cost) => rdTile(`ridTrain:${d.id}:${k || 'off'}`, ic, name, cost, esc(trainTip(k)), { on: (d.training || '') === k, cls: 'h' });
   const tst = d.training ? (block ? `<span class="warn">Paused: ${esc(block)}</span>` : partner ? `<span class="good">Sparring with ${esc(partner.name)}: ×${SPAR_GAIN} progress</span>` : 'Training alone. Two dragons in one eyrie learn faster.') : 'Resting. Drill slowly slips away.';
-  h += `<div class="rd-sec"><div class="rd-sh"><h4>Training</h4><span class="rd-note">${tst}</span></div><div class="rd-opts">${opt('', 'Rest', 'Free')}${opt('light', TRAIN.light.name, `${TRAIN.light.cost} gold/mo · ${pct(TRAIN.light.hurt)} risk`)}${opt('hard', TRAIN.hard.name, `${TRAIN.hard.cost} gold/mo · ${pct(TRAIN.hard.hurt)} risk`)}</div></div>`;
+  h += `<div class="rd-sec"><div class="rd-sh"><h4>Training</h4><span class="rd-note">${tst}</span></div><div class="rd-tiles t3">${opt('', 'eyrie', 'Rest', '<span class="pr dim">free</span>')}${['light', 'hard'].map(k => opt(k, k === 'light' ? 'sword' : 'war', TRAIN[k].name, priceTag('gold', `${TRAIN[k].cost}<small>/mo</small>`) + priceTag('skull', pct(TRAIN[k].hurt)))).join('')}</div></div>`;
   // rider
   const isRuler = c.id === r.ruler;
   h += `<div class="rd-sec"><div class="rd-rider"><span class="nm">${esc(charName(c))}</span><span class="tag">${rankLabel(c)}</span>${r.marshal === c.id ? '<span class="tag gold">Wing-Marshal</span>' : ''}${c.fief >= 0 ? `<span class="tag">Fief: ${esc(S.provinces[c.fief].name)}</span>` : ''}<span class="rd-note age">age ${c.age}${c.hurtUntil > S.day ? ' · <span class="warn">hurt in a fall</span>' : ''}</span></div>`;
@@ -445,9 +452,12 @@ function riderCard(d) {
     h += `<div class="rd-m" data-tipf="loyal:${c.id}"><span class="l">Loyalty</span><div class="cbar"><i style="width:${Lv}%;background:${loyaltyColor(Lv)}"></i><b style="left:${T}%"></b><u style="left:30%"></u></div><span class="v ${lc}">${Math.round(Lv)} <small>${lw}</small> <span class="dim">ⓘ</span></span></div>`;
     const fb = k => {
       const v = canFavor(S.player, c, k), revoke = k === 'fief' && c.fief >= 0;
-      return `<button class="rd-opt ${revoke ? 'danger' : ''}" data-act="ridFavor:${c.id}:${k}" ${v.ok ? '' : 'disabled'} data-tip="<h4>${FAVORS[k].name}</h4>${esc(FAVORS[k].tip(c))}${v.ok ? '' : `<div class=bad>${esc(v.why)}</div>`}"><b>${revoke ? 'Revoke fief' : FAV_LABEL[k]}</b><small>${revoke ? esc(S.provinces[c.fief].name) : FAV_COST[k](r)}</small></button>`;
+      // a favour in force is lit and says so instead of showing its price
+      const held = { stipend: (c.cd || {}).stipend > S.day && 'paid', fief: revoke && S.provinces[c.fief].name, marshal: r.marshal === c.id && 'held', marry: charRank(c) === 'royal' && 'royal kin', hostage: (c.cd || {}).hostage > S.day && 'at court' }[k];
+      const [pi, pv] = FAV_PRICE[k](r);
+      return rdTile(`ridFavor:${c.id}:${k}`, FAV_ICON[k], revoke ? 'Revoke fief' : FAV_LABEL[k], held ? `<span class="pr good">✓ ${esc(held)}</span>` : priceTag(pi, pv), `<h4>${FAVORS[k].name}</h4>${esc(FAVORS[k].tip(c))}${v.ok ? '' : `<div class=bad>${esc(v.why)}</div>`}${revoke ? '<div class=warn>Click to take the fief back.</div>' : ''}`, { on: !!held, dis: !v.ok, cls: revoke ? 'danger' : '' });
     };
-    h += `<div class="rd-sh" style="margin:12px 0 6px"><h4>Favours</h4><span class="rd-note">to keep ${esc(c.name)} loyal</span></div><div class="rd-favs">${['stipend', 'fief', 'marshal', 'marry', 'hostage'].map(fb).join('')}</div>`;
+    h += `<div class="rd-sh" style="margin:12px 0 6px"><h4>Favours</h4><span class="rd-note">to keep ${esc(c.name)} loyal</span></div><div class="rd-tiles t5">${['stipend', 'fief', 'marshal', 'marry', 'hostage'].map(fb).join('')}</div>`;
   } else h += '<div class="rd-note" style="margin-top:8px">Your ruler rides this dragon. The crown does not plot against itself.</div>';
   return h + '</div></div>';
 }
