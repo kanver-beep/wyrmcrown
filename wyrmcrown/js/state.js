@@ -54,9 +54,17 @@ function rmod(rid, k) {
 function maxMorale(rid) { const r = S.realms[rid]; if (!r) return 3; return (2.6 + r.adv.war * 0.15 + clamp(r.prestige, -100, 100) / 100 * 0.4) * (1 + rmod(rid, 'morale')); }
 function dragonClass(d) { let c = 'hatchling'; for (const a of AGE_CLASSES) if (d.age >= a.min) c = a.key; return c; }
 function dragonClassName(d) { return AGE_CLASSES.find(a => a.key === dragonClass(d)).name; }
-function dragonMight(d) { const t = TEMPERS[d.temper]; return (10 + 90 * (1 - Math.exp(-d.age / 220))) * t.might * (d.mightMod || 1) * Math.max(0.2, 1 + rmod(d.owner, 'might')); }
+function dragonMight(d) { const t = TEMPERS[d.temper]; return (10 + 90 * (1 - Math.exp(-d.age / 220))) * t.might * (d.mightMod || 1) * Math.max(0.2, 1 + rmod(d.owner, 'might')) * dragonFitness(d); }
+// wounds weaken a dragon; drill (training) and the Wing-Marshal's command strengthen it (riders.js)
+function dragonFitness(d) {
+  let f = 1;
+  if (d.injury) f *= 1 - d.injury.might;
+  if (d.drill) f *= 1 + d.drill * 0.002;
+  const r = S && S.realms[d.owner]; if (r && d.rider >= 0 && r.marshal === d.rider) f *= 1.1;
+  return f;
+}
 function dragonMaxHp(d) { const t = TEMPERS[d.temper]; return Math.round((100 + 900 * (1 - Math.exp(-d.age / 250))) * t.hp); }
-function dragonSpeed(d) { const c = dragonClass(d); return c === 'ancient' ? 34 : c === 'hatchling' ? 20 : 42; }
+function dragonSpeed(d) { const c = dragonClass(d); return Math.round((c === 'ancient' ? 34 : c === 'hatchling' ? 20 : 42) * (d.injury ? 1 - d.injury.speed : 1)); }
 function riderOf(d) { return d.rider >= 0 ? charById(d.rider) : null; }
 function riderMult(d) { const r = riderOf(d); return r ? 1 + r.skill * 0.06 : 0.85; }
 function dragonsInEyrie(p) { return S.dragons.filter(d => d.state === 'eyrie' && d.prov === p); }
@@ -122,14 +130,13 @@ function newChar(rid, role, o = {}) {
   S.chars.push(c); return c;
 }
 function charName(c) { return c ? (c.title ? c.title + ' ' : '') + c.name : '—'; }
+// the candidates the law of the wing allows (riders.js): royal kin, nobles, commoners
 function genCandidates(rid) {
-  const r = S.realms[rid]; const cu = CULTURES[r.culture];
-  r.candidates = r.candidates.filter(id => { const c = charById(id); return c && c.alive && c.dragon < 0; });
-  const titles = ['Ser', 'Lady', 'Lord', 'Dame', 'Captain', 'Squire'];
-  while (r.candidates.length < 3) {
-    const c = newChar(rid, 'candidate', { title: pick(titles), age: randi(16, 34), skill: randi(1, 4) });
-    c.name = pick(cu.first) + ' ' + pick(cu.last);
-    r.candidates.push(c.id);
+  const r = S.realms[rid], law = RIDER_LAWS[riderLaw(r)];
+  r.candidates = r.candidates.filter(id => { const c = charById(id); return c && c.alive && c.dragon < 0 && c.realm === rid && (c.away || lawAllows(r, c)); });
+  for (const [rank, n] of Object.entries(law.pool)) {
+    let have = r.candidates.filter(id => charRank(charById(id)) === rank).length;
+    while (have++ < n) newCandidate(r, rank);
   }
 }
 

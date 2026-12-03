@@ -15,7 +15,7 @@ function bar(v, cls = '') { return `<div class="bar ${cls}"><i style="width:${cl
 
 /* ------------------------------------------------------------ init */
 function initUI() {
-  const nav = [['court', 'crown', 'Court & Crown'], ['economy', 'gold', 'Treasury'], ['invest', 'development', 'Investments — best provinces to develop and build in'],['military', 'war', 'Military'], ['wyrms', 'dragon', 'The Wyrm Ledger'], ['diplomacy', 'diplomacy', 'Diplomacy'], ['advances', 'advances', 'Advances'], ['missions', 'missions', 'Missions — the ambitions of your realm'], ['chronicle', 'chronicle', 'Chronicle'], ['help', 'help', 'How to Rule']];
+  const nav = [['court', 'crown', 'Court & Crown'], ['economy', 'gold', 'Treasury'], ['invest', 'development', 'Investments — best provinces to develop and build in'],['military', 'war', 'Military'], ['wyrms', 'dragon', 'The Wyrm Ledger'], ['riders', 'eyrie', 'The Dragonriders — law of the wing, loyalty, training'], ['diplomacy', 'diplomacy', 'Diplomacy'], ['advances', 'advances', 'Advances'], ['missions', 'missions', 'Missions — the ambitions of your realm'], ['chronicle', 'chronicle', 'Chronicle'], ['stats', 'chart', 'Statistics — the realms of Aurath ranked'], ['help', 'help', 'How to Rule']];
   $('#leftnav').innerHTML = nav.map(([k, ic, t]) => `<div class="nb" data-act="panel:${k}" data-tip="<h4>${t}</h4><span class='dim'>Key: <kbd>${(panelKey(k) || '').toUpperCase()}</kbd></span>" id="nb-${k}">${icon(ic)}</div>`).join('');
   $('#modes').innerHTML = MAP_MODES.map(m => `<button class="btn icon" data-act="mode:${m.key}" id="mm-${m.key}" data-tip="<h4>${m.name}</h4>Map mode">${icon({ political: 'political', terrain: 'terrain', development: 'development', diplomacy: 'diplomacy', wards: 'wards', dragons: 'dragon', faith: 'faith', control: 'flag' }[m.key])}</button>`).join('');
   buildTopbar();
@@ -366,7 +366,11 @@ function selDragon(d) {
   const mh = dragonMaxHp(d);
   h += `<div class="statline"><span>Might <b>${Math.round(dragonMight(d) * (d.rider >= 0 ? riderMult(d) : 1))}</b></span><span>Wings <b>${dragonSpeed(d)}</b>/day</span><span>${TEMPERS[d.temper].name}</span><span style="margin-left:auto">${Math.round(d.hp)}/${mh}</span></div>${bar(d.hp / mh, 'hp')}`;
   const rid = riderOf(d);
-  h += `<div class="small" style="margin-top:4px">${rid ? `Ridden by <b>${esc(charName(rid))}</b> (skill ${rid.skill}, age ${rid.age})` : wild ? 'Riderless and untamed.' : '<span class="warn">Unbonded — needs a rider before it can be commanded.</span>'} · <span class="dim">${dragonStateText(d)}</span></div>`;
+  const ren = wild && d.renegade != null ? charById(d.renegade) : null;
+  h += `<div class="small" style="margin-top:4px">${rid ? `Ridden by <b>${esc(charName(rid))}</b> (skill ${rid.skill}, age ${rid.age})` : ren && ren.alive ? `<span class="bad">Ridden by the renegade ${esc(charName(ren))}</span>` : wild ? 'Riderless and untamed.' : '<span class="warn">Unbonded — needs a rider before it can be commanded.</span>'} · <span class="dim">${dragonStateText(d)}</span></div>`;
+  if (own && rid && rid.id !== S.realms[S.player].ruler) { const L = loyalty(rid), [lw, lc] = loyaltyWord(L); h += `<div class="small" data-tipf="loyal:${rid.id}">Loyalty <b class="${lc}">${Math.round(L)}</b> (${lw}) <span class="dim">ⓘ</span></div>`; }
+  if (d.injury) h += `<div class="small bad">✚ ${esc(cap1(d.injury.name))}: −${Math.round(d.injury.might * 100)}% might${d.injury.speed ? `, −${Math.round(d.injury.speed * 100)}% speed` : ''}, about ${Math.max(1, Math.round(d.injury.left / 30))} months to heal</div>`;
+  if (!wild && (d.drill > 0 || d.training)) h += `<div class="small">Drill <b>${Math.round(d.drill || 0)}</b>${d.training ? ` · <span class="good">${TRAIN[d.training].name}</span>${trainBlock(d) ? ` <span class="warn">(paused: ${esc(trainBlock(d))})</span>` : sparPartner(d) ? ` with ${esc(sparPartner(d).name)}` : ''}` : ''}</div>`;
   if (!wild) {
     // the order its shadow keeps in the realm's provinces (control.js)
     const reach = DRAGON_AWE[dragonClass(d)][1];
@@ -382,6 +386,7 @@ function selDragon(d) {
       for (const a of S.armies.filter(x => x.owner === S.player && x.prov === d.prov && x.battle < 0 && x.id !== d.army)) h += `<button class="btn sm" data-act="dAttach:${d.id}:${a.id}">Join ${esc(a.name)}</button>`;
     }
     h += `<button class="btn sm" data-act="dHome:${d.id}">Return to eyrie</button>`;
+    h += d.training ? `<button class="btn sm" data-act="dTrain:${d.id}:off">Stop training</button>` : `<button class="btn sm" data-act="dTrain:${d.id}:light" data-tip="${esc(trainTip('light'))}">Train</button><button class="btn sm" data-act="dTrain:${d.id}:hard" data-tip="${esc(trainTip('hard'))}">Hard training</button>`;
     const prey = S.dragons.filter(w => w.owner === WILD && w.state !== 'dead' && w.known[S.player] && w.lair >= 0).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y)).slice(0, 3);
     for (const w of prey) h += `<button class="btn sm" data-act="dHunt:${d.id}:${w.id}" data-tip="Fly to its lair and fight it, dragon against dragon. ${esc(w.name)}: might ${Math.round(dragonMight(w))}, health ${Math.round(w.hp)}/${dragonMaxHp(w)}.">Hunt ${esc(w.name)}</button>`;
     h += '</div>';
@@ -390,7 +395,7 @@ function selDragon(d) {
     h += '<div class="btnrow">';
     if (dragonClass(d) === 'hatchling') h += `<span class="small dim">Too young to bond or fight. Grows up at age 15.</span>`;
     else {
-      h += `<button class="btn sm primary" data-act="bondModal:${d.id}" ${canBond(S.player, d) ? '' : 'disabled'} data-tip="Offer a candidate to the dragon. If it accepts, a rider is born. If not, the candidate burns. ${RITE_COST} gold for the rite.">Rite of Kindling…</button>`;
+      h += `<button class="btn sm primary" data-act="bondModal:${d.id}" ${canBond(S.player, d) ? '' : 'disabled'} data-tip="${esc(kindlingTip(d))}">Rite of Kindling…</button>`;
       h += `<button class="btn sm danger" data-act="unleash:${d.id}" ${canUnleash(S.player, d) ? '' : 'disabled'} data-tip="Release the dragon, unridden, against an enemy province. It may not come back.">Unleash…</button>`;
     }
     h += '</div>';
@@ -399,7 +404,7 @@ function selDragon(d) {
     h += `<div class="small">${d.lair >= 0 ? `Lair: ${d.known[S.player] ? provLink(d.lair) : '<i>unknown</i>'}` : ''} · ${d.wild === 'raider' ? '<span class="bad">Raider</span>' : 'Reclusive'}</div>`;
     if (d.known[S.player]) {
       const busy = (S.expeditions || []).find(e => e.dragon === d.id && e.rid === S.player);
-      h += `<div class="btnrow"><button class="btn sm primary" data-act="tameModal:${d.id}" ${canTame(S.player, d) ? '' : 'disabled'} data-tip="Send a candidate to win the dragon's trust (${tamingCost()} gold). Wounded and young dragons are easier. Failure kills the candidate.">${busy ? `Expedition under way (${busy.days}d)` : 'Attempt taming…'}</button></div>`;
+      h += `<div class="btnrow"><button class="btn sm primary" data-act="tameModal:${d.id}" ${canTame(S.player, d) ? '' : 'disabled'} data-tip="Send a candidate to win the dragon's trust (${tamingCost()} gold). Wounded and young dragons are easier. If it fails, the candidate dies about ${Math.round((TAMING_DEATH[d.temper] || 0.55) * 100)}% of the time.">${busy ? `Expedition under way (${busy.days}d)` : 'Attempt taming…'}</button></div>`;
       if (d.state !== 'lair') h += '<div class="small dim">It must be back in its lair before anyone can approach it.</div>';
     }
   }

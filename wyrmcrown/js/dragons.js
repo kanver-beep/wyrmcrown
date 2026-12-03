@@ -5,7 +5,11 @@
    ===================================================================== */
 
 const MAX_DRAGONS = 30;
-const RITE_COST = 30;
+const RITE_COST = 50;
+// a refused candidate usually walks out of the fire scarred but alive; a wild dragon is far less forgiving
+const KINDLING_DEATH = { calm: 0.05, cunning: 0.07, proud: 0.07, savage: 0.1 };
+const TAMING_DEATH = { calm: 0.5, cunning: 0.55, proud: 0.55, savage: 0.6 };
+const RITE_REST = 60; // days before a dragon that refused a candidate will sit for another rite
 
 function setDragonPos(d, p) { const pr = M.provs[p]; d.prov = p; d.x = pr.x; d.y = pr.y; }
 function detachFromArmy(d) {
@@ -16,6 +20,7 @@ function canCommand(d, rid) { return d.owner === rid && d.rider >= 0 && d.state 
 function orderDragon(d, p, type, target) {
   if (d.state === 'battle' || d.state === 'dead') return false;
   detachFromArmy(d);
+  if (type !== 'eyrie') d.training = null; // any other order takes it out of training
   d.order = { type, target: target != null ? target : -1 };
   if (p === d.prov && d.state !== 'flying' && d.state !== 'returning') { dragonArrive(d); return true; }
   d.dest = p; d.state = type === 'eyrie' || type === 'home' ? 'returning' : 'flying';
@@ -83,11 +88,11 @@ function dailyDragons() {
     d.px = d.x; d.py = d.y;
     const mh = dragonMaxHp(d);
     switch (d.state) {
-      case 'eyrie': d.hp = Math.min(mh, d.hp + mh * 0.025); break;
-      case 'lair': d.hp = Math.min(mh, d.hp + mh * 0.012); wildLairTick(d); break;
+      case 'eyrie': d.hp = Math.min(mh, d.hp + mh * 0.009 * (d.training ? 0.5 : 1) * (d.injury ? 0.6 : 1)); break;
+      case 'lair': d.hp = Math.min(mh, d.hp + mh * 0.005); wildLairTick(d); break;
       case 'idle': {
         const P = S.provinces[d.prov];
-        if (d.owner !== WILD && P.controller === d.owner) d.hp = Math.min(mh, d.hp + mh * 0.006);
+        if (d.owner !== WILD && P.controller === d.owner) d.hp = Math.min(mh, d.hp + mh * 0.002);
         if (d.owner === WILD) { d.idleDays = (d.idleDays || 0) + 1; if (d.idleDays > 2 && !hostileAt(d.prov, WILD)) { d.idleDays = 0; if (d.prov === d.lair) d.state = 'lair'; else orderDragon(d, d.lair, 'home'); } }
         break;
       }
@@ -103,7 +108,7 @@ function dailyDragons() {
         const a = armyById(d.army);
         if (!a) { d.army = -1; d.state = 'idle'; break; }
         d.prov = a.prov; const pr = M.provs[a.prov]; d.x = pr.x; d.y = pr.y;
-        if (friendlySide(S.provinces[a.prov].controller, d.owner)) d.hp = Math.min(mh, d.hp + mh * 0.004);
+        if (friendlySide(S.provinces[a.prov].controller, d.owner)) d.hp = Math.min(mh, d.hp + mh * 0.0015);
         break;
       }
       case 'scorch': scorchTick(d, false); break;
@@ -111,6 +116,7 @@ function dailyDragons() {
       case 'siege': { const P = S.provinces[d.prov]; if (!atWar(d.owner, P.controller)) d.state = 'idle'; break; }
       case 'hunt': { const w = dragonById(d.order && d.order.target); if (!w || w.state === 'dead' || w.prov !== d.prov) { d.state = 'idle'; d.order = null; } break; }
     }
+    if (d.injury && d.state !== 'dead') healInjury(d);
     if (d.hp <= 0 && d.state !== 'dead') dragonDies(d, -1, 'dead of its wounds');
   }
   for (const P of S.provinces) if (P.burning > 0) P.burning--;
@@ -179,12 +185,12 @@ function wildLairTick(d) {
   if (d.wild === 'raider' && dragonClass(d) !== 'hatchling') {
     if (--d.raidTimer <= 0 && d.hp > dragonMaxHp(d) * 0.7) {
       const lp = M.provs[d.lair]; let best = -1, bs = 0;
-      const range = d.key === 'morghast' ? 720 : 520;
+      const range = d.key === 'morghast' ? 720 : d.grudge != null ? 700 : 520;
       for (let p = 0; p < M.P; p++) {
         const pr = M.provs[p]; if (pr.waste || p === d.lair || p === d.avoid) continue;
         const dd = Math.hypot(pr.x - lp.x, pr.y - lp.y); if (dd > range) continue;
         const P = S.provinces[p];
-        const s = (provDev(P) + 3) * (1 - wardStrength(p) * 1.1) * (1 - dd / range * 0.5) * (P.devastation > 50 ? 0.3 : 1) * randf(0.5, 1.5);
+        const s = (provDev(P) + 3) * (1 - wardStrength(p) * 1.1) * (1 - dd / range * 0.5) * (P.devastation > 50 ? 0.3 : 1) * randf(0.5, 1.5) * (d.grudge != null && P.owner === d.grudge ? 4 : 1);
         if (s > bs) { bs = s; best = p; }
       }
       if (best >= 0) { orderDragon(d, best, 'raid'); const P = S.provinces[best]; d.known[P.owner] = true; for (const q of M.provs[best].neighbors) d.known[S.provinces[q].owner] = true; }
@@ -199,9 +205,11 @@ function dragonDies(d, killer, how) {
   const owner = d.owner;
   detachFromArmy(d);
   for (const b of S.battles) for (const s of b.sides) s.dragons = s.dragons.filter(x => x !== d.id);
-  d.state = 'dead'; d.hp = 0; d.battle = -1; d.diedDay = S.day; d.diedHow = how;
+  d.state = 'dead'; d.hp = 0; d.battle = -1; d.diedDay = S.day; d.diedHow = how; d.training = null; d.injury = null;
   const rider = riderOf(d);
   if (rider) { d.rider = -1; rider.dragon = -1; if (chance(0.8)) charDies(rider, `fell with ${d.name}`); }
+  const ren = d.renegade != null ? charById(d.renegade) : null;
+  if (ren && ren.alive && chance(0.8)) charDies(ren, `fell with ${d.name}`);
   const left = livingDragons().length;
   const who = owner === WILD ? `${d.name} ${d.epithet}` : `${d.name}, dragon of ${S.realms[owner].short},`;
   log(`${who} is ${how}. Only ${left} dragons remain in Aurath.`, 'world', [owner, killer]);
@@ -236,25 +244,36 @@ function bondChance(d, c) {
   if (d.key === 'ghaldrun') p -= 0.15;
   if (d.key === 'calyx' && S.realms[d.owner] && S.realms[d.owner].key === 'sael') p -= 0.1;
   p -= (d.refusals || 0) * 0.03;
-  p += rmod(d.owner, 'bond');
+  p += rmod(d.owner, 'bond') + lawBond(d.owner);
   return clamp(p, 0.04, 0.88);
 }
 function canBond(rid, d) {
-  return d.owner === rid && d.rider < 0 && d.state === 'eyrie' && dragonClass(d) !== 'hatchling' && S.realms[rid].gold >= RITE_COST;
+  return d.owner === rid && d.rider < 0 && d.state === 'eyrie' && dragonClass(d) !== 'hatchling' && S.realms[rid].gold >= RITE_COST && (d.riteCd || 0) <= S.day;
+}
+// who may face this dragon in the rite: the ruler, the heir and whoever the law of the wing allows, if it has not refused them already
+function kindlingPeople(rid, d) {
+  const r = S.realms[rid];
+  return [charById(r.ruler), charById(r.heir), ...r.candidates.map(charById)]
+    .filter(c => c && c.alive && c.dragon < 0 && !c.away && !(c.hurtUntil > S.day) && lawAllows(r, c) && !(c.refusedBy || []).includes(d.id));
 }
 function attemptBond(rid, d, charId) {
   const r = S.realms[rid], c = charById(charId);
-  if (!canBond(rid, d) || !c || !c.alive || c.dragon >= 0) return null;
+  if (!canBond(rid, d) || !c || !c.alive || c.dragon >= 0 || (c.refusedBy || []).includes(d.id)) return null;
   r.gold -= RITE_COST;
   const p = bondChance(d, c);
   if (chance(p)) {
     d.rider = c.id; c.dragon = d.id; if (c.role === 'candidate') { c.role = 'rider'; r.candidates = r.candidates.filter(x => x !== c.id); }
-    d.state = 'idle'; r.prestige = clamp(r.prestige + 10, -100, 100);
+    d.state = 'idle'; r.prestige = clamp(r.prestige + 10, -100, 100); newRider(c);
     if (d.key === 'calyx' && r.key === 'sael') { r.stability = Math.max(-3, r.stability - 1); }
     log(`The Kindling succeeds: ${charName(c)} of ${r.short} now rides ${d.name}!`, 'world', [rid]);
     return true;
   }
-  d.refusals = (d.refusals || 0) + 1;
+  d.refusals = (d.refusals || 0) + 1; d.riteCd = S.day + RITE_REST;
+  (c.refusedBy = c.refusedBy || []).push(d.id);
+  if (!chance(KINDLING_DEATH[d.temper] || 0.07)) {
+    log(`${d.name} refuses ${charName(c)} of ${r.short}, who walks out of the fire scarred but alive.`, rid === S.player ? 'warn' : 'info', [rid]);
+    return 'spurned';
+  }
   r.candidates = r.candidates.filter(x => x !== c.id);
   charDies(c, `burned in the Rite of Kindling before ${d.name}`);
   if (c.role === 'ruler' || c.role === 'heir') r.stability = Math.max(-3, r.stability - 1);
@@ -267,11 +286,12 @@ function tameChance(d, c) {
   if (!c) return 0;
   let p = TEMPERS[d.temper].tame + (1 - d.hp / dragonMaxHp(d)) * 0.45;
   const cls = dragonClass(d); p += cls === 'young' ? 0.15 : cls === 'hatchling' ? 0.25 : cls === 'elder' ? -0.08 : cls === 'ancient' ? -0.2 : 0;
-  p += (c.skill - 2) * 0.03 + rmod(c.realm, 'tame');
+  p += (c.skill - 2) * 0.03 + rmod(c.realm, 'tame') + lawTame(c.realm);
+  if (d.renegade != null && (charById(d.renegade) || {}).alive) p *= 0.5; // its renegade rider will not give it up
   if (d.key === 'morghast') p = Math.min(p, 0.08);
   return clamp(p, 0.03, 0.85);
 }
-function tamingCost() { return 120; }
+function tamingCost() { return 140; }
 function canTame(rid, d) {
   return d.owner === WILD && d.state === 'lair' && d.known[rid] && S.realms[rid].gold >= tamingCost() && !(S.expeditions || []).some(e => e.dragon === d.id);
 }
@@ -293,16 +313,21 @@ function resolveTaming(ex) {
   c.away = false;
   if (!d || d.state === 'dead' || d.owner !== WILD) { log(`${charName(c)} returns: the dragon was gone.`, 'info', [ex.rid]); return; }
   if (chance(tameChance(d, c))) {
-    d.owner = ex.rid; d.wild = null; d.rider = c.id; c.dragon = d.id; c.role = 'rider'; r.candidates = r.candidates.filter(x => x !== c.id);
+    const ren = d.renegade != null ? charById(d.renegade) : null;
+    if (ren && ren.alive) charDies(ren, `driven from ${d.name} by ${charName(c)}`);
+    d.renegade = null; d.grudge = null;
+    d.owner = ex.rid; d.wild = null; d.rider = c.id; c.dragon = d.id; c.role = 'rider'; r.candidates = r.candidates.filter(x => x !== c.id); newRider(c);
     S.realms.forEach((_, k) => { d.known[k] = true; });
     d.state = 'idle'; d.lair = -1; d.home = r.capital;
     r.prestige = clamp(r.prestige + 20, -100, 100);
     log(`Against all odds, ${charName(c)} of ${r.short} has tamed ${d.name} ${d.epithet}!`, 'world', [ex.rid]);
     orderDragon(d, r.capital, 'idle');
   } else {
-    r.candidates = r.candidates.filter(x => x !== c.id);
-    charDies(c, `killed trying to tame ${d.name}`);
-    log(`${d.name} ${d.epithet} kills ${charName(c)} of ${r.short}.`, 'world', [ex.rid]);
+    if (chance(TAMING_DEATH[d.temper] || 0.55)) {
+      r.candidates = r.candidates.filter(x => x !== c.id);
+      charDies(c, `killed trying to tame ${d.name}`);
+      log(`${d.name} ${d.epithet} kills ${charName(c)} of ${r.short}.`, 'world', [ex.rid]);
+    } else log(`${charName(c)} of ${r.short} flees the lair of ${d.name} ${d.epithet}, burned but alive.`, ex.rid === S.player ? 'warn' : 'info', [ex.rid]);
     if (d.wild === 'hidden' && chance(0.5)) { d.wild = 'raider'; d.raidTimer = randi(10, 40); log(`Enraged, ${d.name} begins to raid the countryside.`, 'world', [ex.rid]); }
   }
 }
@@ -355,6 +380,7 @@ function charDies(c, how) {
   if (!c || !c.alive) return;
   c.alive = false; c.diedHow = how;
   const r = S.realms[c.realm];
+  clearFief(c); if (r && r.marshal === c.id) r.marshal = -1;
   if (c.dragon >= 0) {
     const d = dragonById(c.dragon); c.dragon = -1;
     if (d && d.state !== 'dead') {

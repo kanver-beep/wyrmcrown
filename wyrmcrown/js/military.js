@@ -266,6 +266,7 @@ function battleTick(b) {
       if (k < aerial || (foe.total <= 0 && foeDr.length)) {
         const tgt = foeDr[k % foeDr.length];
         hurt(tgt, might * 1.1 * randf(0.7, 1.3));
+        b.duel = b.duel || {}; b.duel[d.id] = 1; b.duel[tgt.id] = 1; // dragon against dragon: see duelAftermath (riders.js)
       } else if (foe.total > 0) {
         const kills = might * 11 * randf(0.8, 1.2) * (1 - foe.ward);
         casualties[1 - i] += kills;
@@ -318,7 +319,12 @@ function battleTick(b) {
     }
     for (const d of st[i].dragons) {
       if (d.hp <= 0) { b.sides[i].dragons = b.sides[i].dragons.filter(x => x !== d.id); const killer = b.sides[1 - i].realms[0]; dragonDies(d, killer, `slain at the Battle of ${S.provinces[b.prov].name}`); scoreDragonKill(killer, d); }
-      else if (d.hp < dragonMaxHp(d) * 0.35) { b.sides[i].dragons = b.sides[i].dragons.filter(x => x !== d.id); dragonFlee(d); }
+      else if (d.hp < dragonMaxHp(d) * 0.35) {
+        b.sides[i].dragons = b.sides[i].dragons.filter(x => x !== d.id);
+        // driven from the sky by another dragon: it may die of it, or carry a wound home
+        if (b.duel && b.duel[d.id] && duelAftermath(d, b, true, b.sides[1 - i].realms[0])) continue;
+        dragonFlee(d);
+      }
     }
   }
   const alive = b.sides.map(s => s.armies.length + s.dragons.length);
@@ -329,7 +335,7 @@ function battleTick(b) {
       const m = b.sides.map((s, i) => st[i].armies.reduce((x, a) => x + a.morale, 0));
       winner = m[0] >= m[1] ? 0 : 1;
       for (const id of b.sides[1 - winner].armies) { const a = armyById(id); if (a) retreatArmy(a); }
-      for (const id of b.sides[1 - winner].dragons) { const d = dragonById(id); if (d) dragonFlee(d); }
+      for (const id of b.sides[1 - winner].dragons.slice()) { const d = dragonById(id); if (!d) continue; if (b.duel && b.duel[d.id] && duelAftermath(d, b, true, b.sides[winner].realms[0])) continue; dragonFlee(d); }
     }
     endBattle(b, winner);
   }
@@ -345,6 +351,8 @@ function endBattle(b, winner) {
   }
   if (winner < 0) return;
   const W = b.sides[winner], Lz = b.sides[1 - winner];
+  // the victors of a fight in the sky do not always come home whole
+  if (b.duel) for (const id of W.dragons.slice()) { const d = dragonById(id); if (d && b.duel[id]) duelAftermath(d, b, false, Lz.realms[0]); }
   const wMen = W.armies.reduce((m, id) => { const a = armyById(id); return m + (a ? armyMen(a) : 0); }, 0);
   // pursuit and stack-wipes
   for (const id of Lz.armies.slice()) { const a = armyById(id); if (a) retreatArmy(a); }

@@ -175,6 +175,7 @@ function onKey(e) {
   if (UI.screen !== 'game') return;
   if (k === 'f5') { e.preventDefault(); saveGame(); return; }
   if (k === 'g' && UI.modalOpen && missionsShown()) { ACT.modalOpt(UI.modalEsc); return; } // G toggles the Missions screen
+  if ((k === 'k' && ridersShown()) || (k === 'o' && statsShown())) { ACT.modalOpt(UI.modalEsc); return; } // so do K (Dragonriders) and O (Statistics)
   if (UI.modalOpen) return;
   if (k === ' ') { e.preventDefault(); S.paused = !S.paused; refreshUI(true); }
   else if (PANEL_KEYS[k]) { e.preventDefault(); ACT.panel(PANEL_KEYS[k]); refreshUI(true); }

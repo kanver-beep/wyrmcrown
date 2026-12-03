@@ -31,6 +31,7 @@ const ICONS = {
   help: '<circle cx="12" cy="12" r="9" fill="none" stroke="#d8b070" stroke-width="1.6"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 2-2.5 2-2.5 4" stroke="#d8b070" stroke-width="1.6" fill="none"/><circle cx="12" cy="17" r="1.1" fill="#d8b070"/>',
   political: '<path d="M5 21V3" stroke="#c8b080" stroke-width="1.6"/><path d="M5 4h13l-3 4 3 4H5z" fill="#c0403a" stroke="#5a1a10"/>',
   terrain: '<path d="M2 20l7-12 4 6 3-4 6 10z" fill="#8a9a6a" stroke="#3a4a2a"/><path d="M9 8l-2 3.5h4z" fill="#fff"/>',
+  chart: '<path d="M7 3h10v4.5a5 5 0 01-10 0z" fill="#f0c050" stroke="#7a5214" stroke-width="1.2"/><path d="M7 5H4.2v1.3A3.6 3.6 0 007.6 10M17 5h2.8v1.3A3.6 3.6 0 0116.4 10" fill="none" stroke="#c8a040" stroke-width="1.3"/><path d="M12 12.4v4" stroke="#a87420" stroke-width="2"/><path d="M8.5 19.5h7l-1-3H9.5z" fill="#c8a040" stroke="#7a5214"/><rect x="6.5" y="19.5" width="11" height="2.2" rx=".4" fill="#8a6a2a" stroke="#5a3a10" stroke-width=".8"/><path d="M10 5.5l1 .2" stroke="#fff4c0" stroke-width="1.2" opacity=".7"/>',
   development: '<path d="M4 20V14h3v6zM10.5 20V9h3v11zM17 20V4h3v16z" fill="#e0b84a" stroke="#6a4a14"/>',
   faith: '<path d="M12 22c-4 0-6-3-6-6 0-4 4-6 3-11 3 2 4 5 4 7 1-1 1-3 1-4 3 2 4 5 4 8 0 3-2 6-6 6z" fill="#f08030" stroke="#7a2a08"/><path d="M12 22c-2 0-3-1.5-3-3 0-2 2-3 2-5 2 1.5 4 3 4 5s-1 3-3 3z" fill="#ffd060"/>',
   flag: '<path d="M5 21V3" stroke="#c8b080" stroke-width="1.6"/><path d="M5 4h13l-3 4 3 4H5z" fill="#4a7ac0" stroke="#1a2a5a"/>',

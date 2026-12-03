@@ -109,7 +109,7 @@ function aiCourt(r) {
   for (const d of realmDragons(r.id)) {
     if (!canBond(r.id, d)) continue;
     if (d.key === 'calyx' && r.key === 'sael') continue;
-    const cands = r.candidates.map(charById).filter(c => c && c.alive && c.dragon < 0 && !c.away);
+    const cands = kindlingPeople(r.id, d).filter(c => c.id !== r.ruler && c.id !== r.heir);
     if (!cands.length || !chance(0.12)) continue;
     const c = cands.sort((a, b) => b.skill - a.skill)[0];
     attemptBond(r.id, d, c.id);
@@ -126,8 +126,13 @@ function aiCourt(r) {
   // taming
   if (r.gold > 320 && chance(0.03)) {
     const wild = S.dragons.filter(d => canTame(r.id, d)).sort((a, b) => tameChance(b, { skill: 3 }) - tameChance(a, { skill: 3 }))[0];
-    const c = r.candidates.map(charById).find(x => x && x.alive && x.dragon < 0 && !x.away);
+    const c = r.candidates.map(charById).find(x => x && x.alive && x.dragon < 0 && !x.away && lawAllows(r, x));
     if (wild && c && tameChance(wild, c) > 0.2) startTaming(r.id, wild, c.id);
+  }
+  // in peacetime, riders drill their dragons in the eyrie (hard training for warlike realms)
+  if (!inAnyWar(r.id)) for (const d of realmDragons(r.id)) {
+    if (d.rider < 0 || d.training || dragonClass(d) === 'hatchling' || d.state === 'battle' || d.hp < dragonMaxHp(d) * 0.6) continue;
+    if (d.state === 'eyrie' || d.state === 'idle') setTraining(d, r.pers.aggr > 0.6 && !d.injury ? 'hard' : 'light');
   }
 }
 
@@ -314,7 +319,7 @@ function aiDragon(d) {
   if (d.state === 'dead' || d.rider < 0 || d.state === 'battle' || dragonClass(d) === 'hatchling') return;
   const r = S.realms[d.owner]; const hp = d.hp / dragonMaxHp(d);
   if (hp < 0.5) { if (d.state !== 'eyrie' && d.state !== 'returning') sendHome(d); return; }
-  if (d.state === 'eyrie' && hp < 0.92) return;
+  if (d.state === 'eyrie' && (hp < 0.85 || (d.injury && d.injury.might >= 0.2))) return;
   if (d.state === 'flying' || d.state === 'returning') return;
   const enemies = enemiesOf(d.owner);
   if (enemies.length) {
@@ -346,5 +351,6 @@ function aiDragon(d) {
   // peacetime: fight raiders in own lands, otherwise rest
   const raid = S.dragons.find(w => w.owner === WILD && (w.state === 'raid') && S.provinces[w.prov].owner === d.owner);
   if (raid && dragonMight(d) * hp > dragonMight(raid) * (raid.hp / dragonMaxHp(raid)) * 0.85) { orderDragon(d, raid.prov, 'hunt', raid.id); return; }
+  if (d.training) return;
   if (d.state === 'idle' && d.prov !== d.home) { const e = nearestEyrie(d); if (e >= 0) orderDragon(d, e, 'eyrie'); }
 }

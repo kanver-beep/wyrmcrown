@@ -28,12 +28,12 @@ function eyrieCapacity(rid) { let c = 0; for (const p of realmProvs(rid)) c += S
 
 function calcLedger(rid) {
   const r = S.realms[rid];
-  const L = { tax: 0, prod: 0, aeIn: 0.5, mpIn: 0, armyUp: 0, fortUp: 0, dragonUp: 0, wardAe: 0, mageAe: 0, interest: 0, overFL: 0 };
+  const L = { tax: 0, prod: 0, aeIn: 0.5, mpIn: 0, armyUp: 0, fortUp: 0, dragonUp: 0, trainUp: 0, wardAe: 0, mageAe: 0, interest: 0, overFL: 0 };
   for (const p of realmProvs(rid)) {
     const P = S.provinces[p];
     L.fortUp += P.b.walls * 0.32; L.wardAe += P.b.wards * 0.25;
     if (P.controller !== rid || P.revolt) continue;
-    const cf = ctrlF(P), df = devastF(P);
+    const cf = ctrlF(P) * (P.fief >= 0 ? 0.7 : 1), df = devastF(P); // a rider's fief keeps 30% for its lord
     L.tax += P.dev.tax * 0.28 * (P.b.temple ? 1.4 : 1) * cf * df;
     L.prod += P.dev.prod * GOODS[P.good].v * 0.1 * (P.b.market ? 1.5 : 1) * cf * df;
     if (GOODS[P.good].aether) L.aeIn += 0.5 * cf;
@@ -52,10 +52,10 @@ function calcLedger(rid) {
     if (a.owner !== rid) continue;
     for (const g of a.regs) { L.armyUp += UNITS[g.t].upkeep * (g.merc ? 1.8 : 1) * (g.t === 'mage' ? 1 : over) * (0.5 + 0.5 * g.men / UNITS[g.t].men); if (g.t === 'mage') L.mageAe += UNITS.mage.aeUpkeep; }
   }
-  for (const d of realmDragons(rid)) L.dragonUp += dragonUpkeep(d);
+  for (const d of realmDragons(rid)) { L.dragonUp += dragonUpkeep(d); L.trainUp += trainCost(d); }
   if (r.gold < 0) L.interest = Math.min(10, -r.gold * 0.015);
   L.income = L.tax + L.prod;
-  L.expense = L.armyUp + L.fortUp + L.dragonUp + L.interest;
+  L.expense = L.armyUp + L.fortUp + L.dragonUp + L.trainUp + L.interest;
   L.total = L.income - L.expense;
   L.aeTotal = L.aeIn - L.wardAe - L.mageAe;
   return L;

@@ -6,7 +6,7 @@
 /* ------------------------------------------------------------ actions */
 const ACT = {
   closePanel: () => { UI.panel = null; $('#panel').classList.add('hidden'); },
-  panel: k => { if (k === 'missions') return missionsModal(); if (UI.panel === k) return ACT.closePanel(); UI.panel = k; if (k === 'diplomacy') UI.dipRealm = null; $('#panel').classList.remove('hidden'); renderPanel(); },
+  panel: k => { if (k === 'missions') return missionsModal(); if (k === 'riders') return ridersModal(); if (k === 'stats') return statsModal(); if (UI.panel === k) return ACT.closePanel(); UI.panel = k; if (k === 'diplomacy') UI.dipRealm = null; $('#panel').classList.remove('hidden'); renderPanel(); },
   mode: k => { R.mode = k; R.polDirty = true; },
   speed: d => { S.speed = clamp(S.speed + (d === '+' ? 1 : -1), 1, 5); },
   setSpeed: i => { S.speed = +i; S.paused = false; },
@@ -103,10 +103,10 @@ function panelCourt() {
   h += sec('Stability & Prestige', `<div class="row sp"><span>Stability <b>${r.stability > 0 ? '+' : ''}${r.stability}</b></span><button class="btn sm" data-act="raiseStab" ${r.stability >= 3 || r.crown < stabilityCost(r.id) ? 'disabled' : ''}>Raise (${stabilityCost(r.id)} Crown)</button></div>
     <div class="kv"><span>Prestige</span><span>${Math.round(r.prestige)}</span></div><div class="kv"><span>War exhaustion</span><span class="${r.warExh > 5 ? 'bad' : ''}">${fmt1(r.warExh)}</span></div>`);
   const cands = r.candidates.map(charById).filter(c => c && c.alive);
-  h += sec('Candidates for the Kindling', cands.length ? cands.map(c => `<div class="listrow"><span>${esc(charName(c))}</span><span class="small dim">age ${c.age}</span><span style="margin-left:auto" class="small">skill <b>${c.skill}</b>${c.away ? ' · <i>away</i>' : ''}</span></div>`).join('') : '<div class="muted">None.</div>')
-    + '<div class="small dim">Candidates may face an unbonded dragon in the Rite of Kindling, or set out to tame a wild one. New candidates come forward each year.</div>';
+  h += sec('Candidates for the Kindling', cands.length ? cands.map(c => `<div class="listrow"><span>${esc(charName(c))}</span><span class="small dim">${RANKS[charRank(c)].name.toLowerCase()}, age ${c.age}</span><span style="margin-left:auto" class="small">skill <b>${c.skill}</b>${c.away ? ' · <i>away</i>' : ''}</span></div>`).join('') : '<div class="muted">None.</div>')
+    + `<div class="small dim">Law of the wing: <b>${RIDER_LAWS[riderLaw(r)].name}</b>. Candidates may face an unbonded dragon in the Rite of Kindling, or set out to tame a wild one. New candidates come forward each year.</div><div class="btnrow"><button class="btn sm" data-act="riders">The Dragonriders (K)…</button></div>`;
   const riders = realmDragons(r.id);
-  h += sec('Dragons of the Realm', riders.length ? riders.map(d => `<div class="listrow clickable" data-act="selDragon:${d.id}:go">${icon('dragon')}<span>${esc(d.name)}</span><span class="small dim" style="margin-left:auto">${d.rider >= 0 ? esc(charName(riderOf(d))) : '<span class="warn">unbonded</span>'}</span></div>`).join('') : '<div class="muted">You command no dragons.</div>');
+  h += sec('Dragons of the Realm', riders.length ? riders.map(d => { const c = riderOf(d); const L = c && c.id !== r.ruler ? loyalty(c) : null; return `<div class="listrow clickable" data-act="selDragon:${d.id}:go">${icon('dragon')}<span>${esc(d.name)}</span><span class="small dim" style="margin-left:auto">${c ? esc(charName(c)) : '<span class="warn">unbonded</span>'}${L != null ? ` · <span style="color:${loyaltyColor(L)}">loyalty ${Math.round(L)}</span>` : ''}</span></div>`; }).join('') : '<div class="muted">You command no dragons.</div>');
   const cp = concordProgress(r.id), g = glassfields();
   const ck = b => (b ? '<span class="good">✔</span>' : '<span class="bad">✘</span>');
   h += sec('The Wyrmcrown', `<p class="small">The lost crown of the Concord lies somewhere beneath ${provLink(g)}. Whoever holds the Glassfields may dig for it.</p>
@@ -127,7 +127,7 @@ function panelCourt() {
 function panelEconomy() {
   const r = S.realms[S.player], L = calcLedger(r.id);
   const kv = (k, v, c) => `<div class="kv"><span>${k}</span><span class="${c || ''}">${v}</span></div>`;
-  let h = sec('Monthly Ledger', kv('Taxes', '+' + fmt1(L.tax), 'good') + kv('Production', '+' + fmt1(L.prod), 'good') + kv('Army upkeep', '−' + fmt1(L.armyUp), 'bad') + kv('Fortifications', '−' + fmt1(L.fortUp), 'bad') + kv('Dragon upkeep', '−' + fmt1(L.dragonUp), 'bad') + (L.interest ? kv('Interest on debt', '−' + fmt1(L.interest), 'bad') : '') + '<div class="sep"></div>' + kv('<b>Balance</b>', signed(L.total), L.total >= 0 ? 'good' : 'bad'));
+  let h = sec('Monthly Ledger', kv('Taxes', '+' + fmt1(L.tax), 'good') + kv('Production', '+' + fmt1(L.prod), 'good') + kv('Army upkeep', '−' + fmt1(L.armyUp), 'bad') + kv('Fortifications', '−' + fmt1(L.fortUp), 'bad') + kv('Dragon upkeep', '−' + fmt1(L.dragonUp), 'bad') + (L.trainUp ? kv('Dragon training', '−' + fmt1(L.trainUp), 'bad') : '') + (L.interest ? kv('Interest on debt', '−' + fmt1(L.interest), 'bad') : '') + '<div class="sep"></div>' + kv('<b>Balance</b>', signed(L.total), L.total >= 0 ? 'good' : 'bad'));
   h += sec('Aether', kv('Emberglass, arcana & mines', '+' + fmt1(L.aeIn), 'good') + kv('Ward-spires', '−' + fmt1(L.wardAe), 'bad') + kv('Mage circles', '−' + fmt1(L.mageAe), 'bad') + kv('<b>Balance</b>', signed(L.aeTotal), L.aeTotal >= 0 ? 'good' : 'bad'));
   h += sec('Manpower', kv('Available', fmtK(r.manpower)) + kv('Maximum', fmtK(maxManpower(r.id))) + kv('Recovery', '+' + fmtK(L.mpIn) + '/month', 'good'));
   const ps = realmProvs(r.id).slice().sort((a, b) => provDev(S.provinces[b]) - provDev(S.provinces[a]));
@@ -201,7 +201,7 @@ function dragonRow(d, showOwner = true) {
 }
 function panelWyrms() {
   const alive = livingDragons(), eggs = (S.eggs || []).length;
-  let h = `<div class="card hl" style="text-align:center"><div style="font-family:var(--fT);font-size:30px;color:var(--gold-2)">${alive.length}</div><div class="muted">dragons remain in Aurath${eggs ? ` · ${eggs} egg${eggs > 1 ? 's' : ''} in the warmth` : ''}</div></div>`;
+  let h = `<div class="card hl" style="text-align:center"><div style="font-family:var(--fT);font-size:30px;color:var(--gold-2)">${alive.length}</div><div class="muted">dragons remain in Aurath${eggs ? ` · ${eggs} egg${eggs > 1 ? 's' : ''} in the warmth` : ''}</div><div class="btnrow" style="justify-content:center"><button class="btn sm primary" data-act="riders">The Dragonriders: riders, loyalty, training (K)</button></div></div>`;
   const mine = alive.filter(d => d.owner === S.player);
   h += sec('Your Dragons', mine.length ? mine.map(d => dragonRow(d, false)).join('') : '<div class="muted">None. Tame a wild dragon, seize an eyrie, or find an egg.</div>');
   const others = alive.filter(d => d.owner >= 0 && d.owner !== S.player).sort((a, b) => a.owner - b.owner);
@@ -303,20 +303,29 @@ function panelHelp() { return HOW_TO_PLAY.map(([t, x]) => `<div class="card"><b>
 /* ------------------------------------------------------------ modal flows */
 function bondModal(d) {
   if (!d) return; const r = S.realms[S.player];
-  const people = [charById(r.ruler), charById(r.heir), ...r.candidates.map(charById)].filter(c => c && c.alive && c.dragon < 0 && !c.away);
+  const people = kindlingPeople(S.player, d);
+  const death = Math.round((KINDLING_DEATH[d.temper] || 0.07) * 100);
+  const role = c => c.id === r.ruler ? 'Your ruler! ' : c.id === r.heir ? 'Your heir. ' : RANKS[charRank(c)].name + '. ';
   showModal({ title: 'The Rite of Kindling', art: 'dragon', artDragon: d.key,
-    html: `<p>${esc(d.name)} ${esc(d.epithet)} waits in the eyrie, eyes like coals. Who will stand before it and offer their blood? If the dragon accepts, a rider is born. If it refuses, the candidate burns.</p><p class="muted">The rite costs ${RITE_COST} gold. ${d.refusals ? `${esc(d.name)} has refused ${d.refusals} candidate${d.refusals > 1 ? 's' : ''} before.` : ''}</p>`,
-    opts: people.map(c => ({ label: `${esc(charName(c))} — ${Math.round(bondChance(d, c) * 100)}% chance`, sub: `${c.role === 'ruler' ? 'Your ruler! ' : c.role === 'heir' ? 'Your heir. ' : ''}Skill ${c.skill}, age ${c.age}.`, cls: c.role === 'ruler' ? 'danger' : '',
-      fn: () => { const ok = attemptBond(S.player, d, c.id); setTimeout(() => showModal({ title: ok ? 'A Rider Is Born' : 'The Dragon Refuses', art: ok ? 'dragon' : 'fire', artDragon: d.key, html: ok ? `<p>${esc(charName(c))} walks out of the fire with ember-scars along both arms and ${esc(d.name)}'s mind settling into theirs like a second heartbeat. The eyrie erupts in cheers.</p>` : `<p>${esc(d.name)} looks at ${esc(charName(c))} for a long moment — and opens its jaws. There is not enough left to bury.</p>`, opts: [{ label: ok ? 'Glory to the Bond' : 'So it goes', fn: () => {} }] }), 200); } }))
-      .concat([{ label: 'Not today', fn: () => {} }]) });
+    html: `<p>${esc(d.name)} ${esc(d.epithet)} waits in the eyrie, eyes like coals. Who will stand before it and offer their blood? If the dragon accepts, a rider is born. Most of those it refuses walk out of the fire scarred but alive; about ${death} in a hundred burn.</p><p class="muted">The rite costs ${RITE_COST} gold. After a refusal ${esc(d.name)} will not sit for another rite for ${RITE_REST} days, and never again for the same candidate. ${d.refusals ? `It has refused ${d.refusals} candidate${d.refusals > 1 ? 's' : ''} before.` : ''} Under ${RIDER_LAWS[riderLaw(r)].name}, only ${RIDER_LAWS[riderLaw(r)].short.toLowerCase()} may come forward.</p>`,
+    opts: people.map(c => ({ label: `${esc(charName(c))} — ${Math.round(bondChance(d, c) * 100)}% chance`, sub: `${role(c)}Skill ${c.skill}, age ${c.age}.`, cls: c.id === r.ruler ? 'danger' : '',
+      fn: () => {
+        const ok = attemptBond(S.player, d, c.id); if (ok == null) return;
+        const res = ok === true ? { t: 'A Rider Is Born', art: 'dragon', x: `${esc(charName(c))} walks out of the fire with ember-scars along both arms and ${esc(d.name)}'s mind settling into theirs like a second heartbeat. The eyrie erupts in cheers.`, b: 'Glory to the Bond' }
+          : ok === 'spurned' ? { t: 'The Dragon Refuses', art: 'fire', x: `${esc(d.name)} looks at ${esc(charName(c))} for a long moment, then turns its head away with a blast of heat that sets their cloak alight. They walk out of the eyrie scarred, but alive. The dragon will not look at them again.`, b: 'Another time' }
+          : { t: 'The Dragon Refuses', art: 'fire', x: `${esc(d.name)} looks at ${esc(charName(c))} for a long moment, and opens its jaws. There is not enough left to bury.`, b: 'So it goes' };
+        setTimeout(() => showModal({ title: res.t, art: res.art, artDragon: d.key, html: `<p>${res.x}</p>`, opts: [{ label: res.b, fn: () => {} }] }), 200);
+      } }))
+      .concat([{ label: people.length ? 'Not today' : 'No one may face it now', fn: () => {} }]) });
 }
 function tameModal(d) {
   if (!d) return; const r = S.realms[S.player];
-  const people = [charById(r.heir), ...r.candidates.map(charById)].filter(c => c && c.alive && c.dragon < 0 && !c.away);
+  const people = [charById(r.heir), ...r.candidates.map(charById)].filter(c => c && c.alive && c.dragon < 0 && !c.away && !(c.hurtUntil > S.day) && lawAllows(r, c));
   const cp = M.provs[r.capital], lp = M.provs[d.lair]; const days = Math.round(15 + Math.hypot(cp.x - lp.x, cp.y - lp.y) / 14);
+  const death = Math.round((TAMING_DEATH[d.temper] || 0.55) * 100);
   showModal({ title: `Taming ${d.name}`, art: 'dragon', artDragon: d.key,
-    html: `<p>To tame a wild dragon, a candidate must walk into its lair alone and survive long enough to be heard. Wounded and younger dragons are easier. The expedition costs ${tamingCost()} gold and takes about ${days} days.</p><p class="muted">${esc(d.name)}: ${dragonClassName(d)}, ${TEMPERS[d.temper].name.toLowerCase()}, health ${Math.round(d.hp / dragonMaxHp(d) * 100)}%.</p>`,
-    opts: people.map(c => ({ label: `${esc(charName(c))} — ${Math.round(tameChance(d, c) * 100)}% chance`, sub: `Skill ${c.skill}, age ${c.age}.${c.role === 'heir' ? ' Your heir!' : ''}`, fn: () => startTaming(S.player, d, c.id) }))
+    html: `<p>To tame a wild dragon, a candidate must walk into its lair alone and survive long enough to be heard. Wounded and younger dragons are easier. If it will not be tamed, about ${death} in a hundred who try it die there. The expedition costs ${tamingCost()} gold and takes about ${days} days.</p><p class="muted">${esc(d.name)}: ${dragonClassName(d)}, ${TEMPERS[d.temper].name.toLowerCase()}, health ${Math.round(d.hp / dragonMaxHp(d) * 100)}%.${d.renegade != null && (charById(d.renegade) || {}).alive ? ' Its renegade rider will not give it up easily: half the usual chance.' : ''}</p>`,
+    opts: people.map(c => ({ label: `${esc(charName(c))} — ${Math.round(tameChance(d, c) * 100)}% chance`, sub: `${c.id === r.heir ? 'Your heir! ' : RANKS[charRank(c)].name + '. '}Skill ${c.skill}, age ${c.age}.`, fn: () => startTaming(S.player, d, c.id) }))
       .concat([{ label: 'Leave it be', fn: () => {} }]) });
 }
 function declareWarModal(rid) {

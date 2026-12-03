@@ -25,7 +25,7 @@ The world is generated deterministically at start-up, which takes about 2 second
 | Music settings | **Menu → Music** (or Music on the title screen): volume, mood (follow your wars, always peaceful, always martial), tempo, key, how often the melody plays, hall echo, and each instrument on or off. Kept in this browser |
 | Pan / zoom | Right- or middle-drag, WASD or arrow keys / mouse wheel, or hold **Q** / **E**. The map wraps east–west: keep going past one edge and you come back in from the other (the minimap frame splits across both edges) |
 | Jump to your capital / centre on the selection | **Home** / **F** |
-| Open a panel | **C** Court, **T** Treasury, **I** Investments, **R** Military, **L** Wyrm Ledger, **N** Diplomacy, **V** Advances, **G** Missions, **B** Chronicle, **F1** How to Rule (press again to close) |
+| Open a panel | **C** Court, **T** Treasury, **I** Investments, **R** Military, **L** Wyrm Ledger, **K** Dragonriders, **N** Diplomacy, **V** Advances, **G** Missions, **O** Statistics, **B** Chronicle, **F1** How to Rule (press again to close) |
 | All keyboard shortcuts | **?** |
 | Messages | Hover a message to keep it on screen; click it to open the Chronicle's list of events |
 | Raise a whole army | Levy / Field Army / Great Host buttons in a province or the Military panel (regiments train together) |
@@ -82,10 +82,19 @@ The world is generated deterministically at start-up, which takes about 2 second
 - **Dragons:**
   - A bonded dragon kills hundreds of soldiers a day and breaks morale.
   - Only enemy dragons (aerial duels), massed mage circles (whose damage grows faster than their numbers) or ward-spires can stop one.
-  - Dragons fly over everything, scorch provinces, assault walls and hunt wild dragons. They flee when badly wounded and heal in eyries.
-  - Stored dragons can be bonded through the **Rite of Kindling**, but a refused candidate burns. They can also be *unleashed* unridden, though they may not come back.
-  - Wild dragons can be tamed, which is easier when they are young or wounded.
+  - Dragons fly over everything, scorch provinces, assault walls and hunt wild dragons. They flee when badly wounded and heal slowly: about 0.9% of their health a day in an eyrie (half that while training), far less elsewhere.
+  - **Dragon against dragon:** a dragon driven from the sky by another dragon dies of it about 45% of the time; the victor dies 5% of the time. About one dragon in five that fights another dies. Survivors often carry a **wound** (torn wing, shattered talons, scorched throat…) that costs 8–40% of its might, sometimes speed too, and takes 2–9 months to heal, fastest in an eyrie. Drill lowers the risk of death by up to 30%.
+  - Stored dragons can be bonded through the **Rite of Kindling** (50 gold). A refused candidate usually walks away scarred; only 5–10% burn, by the dragon's temper. The dragon then will not sit for another rite for 60 days, and never again for the same candidate. Stored dragons can also be *unleashed* unridden, though they may not come back.
+  - Wild dragons can be tamed (140 gold), which is easier when they are young or wounded. A failed attempt kills the candidate 50–60% of the time.
   - Riders age and die, and the dragon then needs a new rider. Eggs are rare.
+- **Dragonriders** (**K**, the eyrie in the left bar): a full-screen window with every dragon and rider of yours (health, wound, drill, training, rider skill and loyalty, favours), every known dragon in Aurath, and the law of the wing.
+  - **The law of the wing** decides who may face a dragon. *Blood of the Crown*: only the ruler, the heir and royal kin; riders +10 loyalty and half the risk of rebellion. *Right of the Nobility*: royal kin and nobles; +6% in the Kindling. *Any Worthy Soul*: anyone, commoners included; +14% in the Kindling and +8% to tame, but −8 loyalty and 1.7× the risk. Changing it costs 80 Crown points, then not again for ten years. Widening it costs 1 stability and angers noble riders; narrowing it angers the riders it shuts out. Caldria, Azhadi and Isvald start with royal blood only; Hrothmark, the steppe hordes, Brinehold and the Coatl League with anyone; the rest with the nobility.
+  - **Loyalty** (0–100, every rider but the ruler) drifts each month toward a target: rank (royal kin +25, noble +5, commoner −10), the law, the ruler's diplomacy, whether the ruler rides a dragon too, prestige, stability, war exhaustion, debt, the rider's own nature, and favours. Hover it for the breakdown.
+  - **Favours:** a stipend (+12 at once, +10 for three years; once a year), a **fief** (+20 while held; the province yields 30% less but gains 10 control), **Wing-Marshal** (one per realm: +15, and the dragon fights 10% harder), **marriage into the royal house** (the rider becomes royal kin), **kin held at court** (−8 at once, +20 for five years).
+  - **Plots:** below 30 loyalty a rider may plot. The first time you are warned and choose: buy them back, arrest them (put to death; three in ten escape and rebel at once), or let it be. A rider who plots again within three years rebels: they fly their dragon to a rival crown with an eyrie, or turn **renegade** and raid your lands from a lair. A fief they held rises in revolt. The ruler and the heir never plot.
+  - **Training:** a bonded dragon in an eyrie can do light drills (1.5 gold a month) or hard training (3 gold). It raises the dragon's **drill** (up to +20% might at 100, slowly lost when it rests) and gives the rider experience toward more **skill** (up to 6). Two dragons training in the same eyrie spar: 1.8× the progress. Accidents happen (2% a month light, 6% hard, +1.5% when sparring): the dragon is hurt or wounded, or the rider falls and is laid up for months; in hard training a fall can kill.
+  - The AI keeps its riders loyal with the same favours, and trains its dragons in peacetime.
+- **Statistics** (**O**, the trophy in the left bar): every realm ranked by income, balance, development, provinces, army size, army strength and dragons, with your rank in each. Click a column to sort by it.
 - **The Bastion and Ward fort system:**
   - **Walls** (Palisade → Citadel) stop armies. At level 2 and above they project a **Zone of Control**: an enemy cannot march between two provinces adjacent to the fort without taking it first.
   - **Ward-spires** stop dragons. They negate up to 85% of dragonfire and wound any dragon that fights, burns or besieges there. A Greater Spire shelters every neighbouring province.
@@ -131,6 +140,8 @@ The world is generated deterministically at start-up, which takes about 2 second
 | `control.js` | Province control: the target and its breakdown, monthly drift, unrest, revolts and how they end, the crown's decrees, the AI's handling of all this, and migration of saves made before it |
 | `ui.js`, `panels.js`, `icons.js`, `heraldry.js`, `input.js`, `main.js` | Interface and main loop |
 | `prefs.js` | Settings (interface size, autosave), save slots and autosave, keyboard shortcuts |
+| `riders.js` | The law of the wing, riders' loyalty, favours, plots and rebellions, training, dragon wounds and the aftermath of fights between dragons, and the Dragonriders window |
+| `stats.js` | The Statistics window |
 | `missions.js` | Mission trees (personal trees for the major realms, a generic tree for the smaller ones), their goals, rewards and lasting effects, the Missions window, the story of the age and the Chronicle's *This Age* tab |
 
 Tip: **Tab** / **Shift+Tab** cycles through your armies and dragons.

@@ -163,7 +163,7 @@ const MR = {
   army: (regs, name) => ({ t: `${name}: ${regsText(regs)} regiments, raised free in your capital`, s: `${regsCount(regs)} regiments`,
     f: r => { const list = []; for (const [t, n] of Object.entries(regs)) for (let i = 0; i < n; i++) list.push({ t, men: UNITS[t].men }); const a = createArmy(r.id, r.capital, list); a.name = name; } }),
   candidate: () => ({ t: 'A gifted would-be rider joins your court (skill 5)', s: 'Rider',
-    f: r => { const cu = CULTURES[r.culture]; const c = newChar(r.id, 'candidate', { title: pick(['Ser', 'Lady', 'Lord', 'Dame']), age: randi(17, 26), skill: 5 }); c.name = pick(cu.first) + ' ' + pick(cu.last); r.candidates.push(c.id); } }),
+    f: r => { const c = newCandidate(r, riderLaw(r) === 'blood' ? 'royal' : 'noble'); c.skill = 5; c.age = randi(17, 26); } }),
   egg: () => ({ t: 'A dragon egg, warm in your eyrie; it hatches in a year or two (an eyrie is built if you have none)', s: 'Dragon egg', f: r => giveEgg(r) }),
   reveal: k => ({ t: () => `The lair of ${dName(k)} is revealed`, s: 'Lair found', f: r => { const d = dragonByKey(k); if (d) d.known[r.id] = true; } }),
   revealNear: () => ({ t: 'Your scouts find the lair of the nearest hidden dragon', s: 'Lair found', f: r => { const d = nearHiddenDragon(r, 99999, x => !x.known[r.id])[0]; if (d) { d.known[r.id] = true; if (r.id === S.player) log(`Your scouts have found the lair of ${d.name} ${d.epithet} in ${pname(d.lair)}.`, 'good', [r.id]); } } }),

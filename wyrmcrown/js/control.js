@@ -76,6 +76,7 @@ function ctrlBreakdown(p) {
   if (troopsAt(p, P.owner)) add('Troops stationed here', 15);
   const aw = dragonAwe(p, P.owner);
   if (aw.d) add(aw.ring === 0 ? `${aw.d.name} watches over it` : `${aw.d.name}'s shadow (from ${S.provinces[aw.d.prov].name})`, aw.v);
+  if (P.fief >= 0) { const c = charById(P.fief); if (c && c.alive) add(`Fief of the dragonrider ${c.name}`, 10); }
   if (P.charter) add('Charter of liberties', 20);
   if (P.harsh > S.day) add('Harsh measures', 20);
   if (P.fear > S.day) add('A revolt crushed', 10);
