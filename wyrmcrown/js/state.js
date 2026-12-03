@@ -113,6 +113,8 @@ function wardStrength(p, forRealm) {
   return Math.min(0.85, lvl * 0.28 * (1 + arc * 0.05) * (1 + rmod(P.controller, 'ward')));
 }
 
+/* a realm a person decides for: the player's, unless they are only watching (observer mode) */
+function isHuman(rid) { return !!S && rid === S.player && !S.observer; }
 function log(text, kind = 'info', rids = []) {
   S.log.unshift({ day: S.day, text, kind, rids });
   if (S.log.length > 250) S.log.length = 250;

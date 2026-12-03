@@ -179,7 +179,7 @@ function toast(text, kind = 'info', onClick) {
 function refreshUI(force) {
   if (!S || UI.screen !== 'game') return;
   const now = performance.now();
-  if (force || now - UI.lastTop > 200) { UI.lastTop = now; updateTopbar(); }
+  if (force || now - UI.lastTop > 200) { UI.lastTop = now; updateTopbar(); updateObsBar(); }
   if ((force || now - UI.lastSel > 300) && !UI.mouseDown) { UI.lastSel = now; renderSel(); }
   if (force || now - UI.lastOl > 600) { UI.lastOl = now; renderOutliner(); updateDipLegend(); }
   if (force || !(now - UI.lastMis < 2000)) { UI.lastMis = now; updateMissionBadge(); }
@@ -260,7 +260,7 @@ function selHead(img, title, sub) { return `<div class="sel-head">${img}<div sty
 function selProvince(p) {
   const P = S.provinces[p], pr = M.provs[p];
   if (pr.waste) return selHead('', esc(P.name), 'The Ashen Maw — impassable wasteland') + `<div class="sel-body"><p class="muted">Glass, ash and fire. No army can cross the Maw; only dragons fly over it.</p>${lairInfo(p)}</div>`;
-  const own = P.owner === S.player, r = S.realms[P.owner];
+  const own = P.owner === S.player && !S.observer, r = S.realms[P.owner];
   const sub = `${realmLink(P.owner)} · ${TERRAIN[pr.terrain].name} · <span style="color:${GOODS[P.good].color}">${GOODS[P.good].name}</span>${pr.river ? ' · River' : ''}${pr.coastal ? ' · Coast' : ''}`;
   let h = selHead(herImg(P.owner, 40, 47), esc(P.name) + (r.capital === p ? ' <span class="tag you">Capital</span>' : ''), sub) + '<div class="sel-body">';
   if (P.controller !== P.owner) h += `<div class="card" style="border-color:#a03a2a">Occupied by ${realmLink(P.controller)}.</div>`;
@@ -313,7 +313,7 @@ function armyStatus(a) {
   return `Stationed in ${esc(P.name)}`;
 }
 function selArmy(a) {
-  const own = a.owner === S.player;
+  const own = a.owner === S.player && !S.observer;
   let h = selHead(herImg(a.owner, 28, 33), esc(a.name), `${realmLink(a.owner)} · ${armyStatus(a)}`) + '<div class="sel-body">';
   const cnt = t => a.regs.filter(g => g.t === t);
   h += '<div class="regs">' + ['inf', 'cav', 'siege', 'mage'].map(t => { const g = cnt(t); if (!g.length) return ''; const men = Math.round(g.reduce((m, x) => m + x.men, 0)); return `<span class="reg" data-tip="<h4>${UNITS[t].name}</h4>${g.length} regiment${g.length > 1 ? 's' : ''}, ${fmtK(men)} ${t === 'mage' ? 'mages' : 'men'}">${icon(t)}${g.length}<span class="dim small">×</span>${t === 'mage' ? men : fmtK(men)}</span>`; }).join('') + '</div>';
@@ -361,7 +361,7 @@ function dragonStateText(d) {
 const srow = (k, v, tip = '', cls = '') => `<div class="kv srow ${cls}"${tip ? ` data-tip="${esc(tip)}"` : ''}><span>${k}</span><span>${v}</span></div>`;
 const AWE_TIP = '<h4>A dragon keeps order</h4>Resting in an eyrie, on the ground or with an army, a dragon raises the control target of its realm\'s provinces: where it rests, one province away and two away. Control also rises faster there and unrest falls more slowly. Older dragons cast a longer shadow; an unbonded one counts 60%. Several dragons do not add up: the strongest counts.';
 function selDragon(d) {
-  const own = d.owner === S.player, wild = d.owner === WILD;
+  const own = d.owner === S.player && !S.observer, wild = d.owner === WILD;
   const head = `<div class="sel-head"><canvas class="portrait" width="168" height="124" style="width:84px;height:62px" data-tip="<i>${esc(d.bio).replace(/"/g, '&quot;')}</i>"></canvas><div style="flex:1;min-width:0"><h2>${esc(d.name)}</h2><div class="sub ep">${esc(d.epithet)}</div><div class="sub">${wild ? '<span class="bad">Wild dragon</span>' : realmLink(d.owner)} · ${dragonClassName(d)}, ${d.age} yrs</div></div><button class="x" data-act="deselect">×</button></div>`;
   let h = head + '<div class="sel-body">';
   if (d.state === 'dead') return h + `<p>Dead — ${esc(d.diedHow || '')}, ${shortDate(d.diedDay || S.day)}.</p><p class="muted"><i>${esc(d.bio)}</i></p></div>`;
@@ -493,6 +493,8 @@ function closeModal() {
   if (UI.modalQueue.length) { const n = UI.modalQueue.shift(); setTimeout(() => showModal(n), 120); }
 }
 function showEventModal(ev) {
+  // a watcher is not asked: the first answer stands and the headline goes by as a message
+  if (S && S.observer && UI.screen === 'game') { const o = (ev.opts || [])[0]; if (o && o.fn) o.fn(); toast(ev.title, 'world'); return; }
   showModal({ title: ev.title, art: ev.art, artDragon: ev.artDragon, html: `<p>${ev.text}</p>`, opts: ev.opts.map(o => ({ label: o.label, sub: o.tip, fn: o.fn })) });
 }
 

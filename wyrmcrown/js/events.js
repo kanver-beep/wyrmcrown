@@ -127,7 +127,7 @@ function fireEvent(r, ev) {
   const ctx = ev.setup ? ev.setup(r) : {};
   const text = ev.text(r, ctx);
   const opts = ev.opts.filter(o => !o.cond || o.cond(r));
-  if (r.id === S.player) {
+  if (isHuman(r.id)) {
     showEventModal({ title: ev.title, art: ev.art, text, opts: opts.map(o => ({ label: o.label, tip: o.tip, fn: () => o.eff(r, ctx) })) });
   } else {
     const o = weightedPick(opts, x => x.ai || 1); if (o) o.eff(r, ctx);
@@ -184,7 +184,7 @@ function concordProgress(rid) {
 }
 function checkVictoryAI() {
   for (const r of S.realms) if (r.alive && r.wyrmcrown && concordProgress(r.id).ok) {
-    if (r.id === S.player) continue;
+    if (isHuman(r.id)) continue;
     log(`${r.name} proclaims the Concord Reborn!`, 'world', []);
     gameOver(false, `${r.name} has proclaimed the Concord Reborn. The age of many crowns is over.`);
   }

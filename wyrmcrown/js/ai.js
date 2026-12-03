@@ -161,7 +161,7 @@ function aiDiplomacy(r) {
     cands.sort((a, b) => opinion(r.id, b.id) - opinion(r.id, a.id));
     const c = cands[0];
     if (c) {
-      if (c.id === S.player) {
+      if (isHuman(c.id)) {
         // envoys to the player come rarely: each realm asks at most once in two years, and no two offers within five months
         const lastAny = S.flags.allyOfferDay != null ? S.flags.allyOfferDay : -1e9, lastThis = r.allyOfferDay != null ? r.allyOfferDay : -1e9;
         if (S.day - lastThis > 720 && S.day - lastAny > 150 && chance(0.25)) { r.allyOfferDay = S.flags.allyOfferDay = S.day; offerAllianceToPlayer(r.id); }
@@ -225,7 +225,7 @@ function aiPeace(r) {
     } else if (age > 900 && Math.abs(ws) < 18) terms = { winner: null, provs: [], gold: 0 };
     if (!terms) continue;
     w.lastOffer = S.day;
-    if (foe === S.player) { offerPeaceToPlayer(w, r.id, terms); continue; }
+    if (isHuman(foe)) { offerPeaceToPlayer(w, r.id, terms); continue; }
     if (aiAcceptPeace(foe, w, terms)) makePeace(w, terms);
   }
 }

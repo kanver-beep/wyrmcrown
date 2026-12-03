@@ -229,7 +229,7 @@ function panelDiplomacy() {
 function panelRealm(rid) {
   const r = S.realms[rid], me = S.player, M_ = S.realms[me];
   const op = opinion(rid, me), myop = opinion(me, rid), cb = casusBelli(me, rid);
-  let h = `<div class="btnrow" style="margin:0 0 8px"><button class="btn sm" data-act="dipRealm:-1">← All realms</button></div>`;
+  let h = `<div class="btnrow" style="margin:0 0 8px"><button class="btn sm" data-act="dipRealm:-1">← All realms</button>${S.observer && rid !== S.player ? `<button class="btn sm primary" data-act="obsFollow:${rid}">${icon('dread')} Follow ${esc(r.short)}</button>` : ''}</div>`;
   h += `<div class="row"><img src="${heraldryDataURL(r.her, 96, 112)}" width="60" height="70"><div><h3 style="color:var(--gold-2);font-size:16px">${esc(r.name)}</h3><div class="muted">${esc(r.gov)} · ${FAITHS[r.faith].name}</div><div>${relTags(rid)}</div></div></div>`;
   h += `<div class="card" style="margin-top:8px"><div class="kv"><span>Ruler</span><span>${esc(charName(charById(r.ruler)))}</span></div>
     <div class="kv"><span>Their opinion of you</span><span class="${op >= 0 ? 'good' : 'bad'}" data-tipf="opinion:${rid}:${me}">${signed(op, 0)} ⓘ</span></div>
@@ -366,8 +366,11 @@ function theirTerms(w, foe) {
 }
 function menuModal() {
   const auto = slotInfo(AUTO_KEY), mine = slotInfo(SAVE_KEY);
-  showModal({ title: 'Wyrmcrown', art: 'maw', html: `<p class="muted" style="text-align:center">${dateStr(S.day)} · ${esc(S.realms[S.player].name)}</p>`,
+  const r = S.realms[S.player];
+  showModal({ title: 'Wyrmcrown', art: 'maw', html: `<p class="muted" style="text-align:center">${dateStr(S.day)} · ${S.observer ? 'Observing, following ' : ''}${esc(r.name)}</p>`,
     opts: [{ label: 'Resume', cls: 'primary', fn: () => {} },
+      S.observer ? { label: `Take control of ${esc(r.short)}`, sub: 'Rule the realm you follow from this day on.', fn: () => takeControl() }
+        : { label: 'Watch as observer', sub: `The AI takes over ${esc(r.short)} as well; you can take the throne back at any time.`, fn: () => startObserving() },
       { label: 'Save the chronicle', sub: mine && mine.day != null ? `Your save: ${dateStr(mine.day)}, ${agoStr(mine.t)}. Autosave keeps a slot of its own.` : 'Kept in this browser. Autosave keeps a slot of its own.', fn: () => saveGame() },
       { label: 'Load a chronicle', sub: auto && auto.day != null ? `Last autosave: ${dateStr(auto.day)}.` : '', fn: () => loadPicker() },
       { label: 'Settings', sub: 'Interface size, autosave, music, keys.', fn: () => settingsModal() },
@@ -506,7 +509,7 @@ function renderSelect() {
     <div class="kv"><span>Allies</span><span>${r.allies.map(realmName).join(', ') || '—'}</span></div><div class="kv"><span>Ruler skills</span><span>${ru.adm}/${ru.dip}/${ru.mil}</span></div></div>
     <div class="sep"></div><div class="small gold" style="font-family:var(--fT);letter-spacing:.1em">DRAGONS</div>
     <div class="dragon-strip">${ds.length ? ds.map(d => `<div class="dp"><canvas data-dp="${d.id}" width="172" height="140"></canvas><div><b>${esc(d.name)}</b></div><div class="dim">${d.rider >= 0 ? 'bonded' : 'unbonded'}</div></div>`).join('') : '<span class="muted">None. This realm must rely on walls, wards and mages.</span>'}</div></div>
-    <div class="go"><button class="btn" data-act="backToTitle">Back</button><button class="btn primary" data-act="beginGame">Rule ${esc(r.short)}</button></div>`;
+    <div class="go"><button class="btn" data-act="backToTitle">Back</button><button class="btn" data-act="beginObserve" data-tip="<h4>Observe</h4>The AI rules every realm and you watch, following ${esc(r.short)}. You can take its throne at any time.">Observe</button><button class="btn primary" data-act="beginGame">Rule ${esc(r.short)}</button></div>`;
   $('#select-screen').innerHTML = `<div class="sel-list frame"><h2>Choose Your Realm</h2><div class="scroll">${list}</div></div><div class="sel-card frame">${card}</div>`;
   $$('#select-screen canvas[data-dp]').forEach(c => drawPortrait(c, dragonById(+c.dataset.dp), false));
 }

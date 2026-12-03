@@ -124,7 +124,7 @@ function dailyBuilds() {
         const k = P.build.b; P.b[k]++; P.build = null;
         if (k === 'walls') P.garrison = garrisonMax(P.id);
         if (k === 'wards' || k === 'walls') R.polDirty = true;
-        if (P.owner === S.player) log(`${BUILDINGS[k].levels[P.b[k] - 1]} completed in ${P.name}.`, 'good', [S.player]);
+        if (isHuman(P.owner)) log(`${BUILDINGS[k].levels[P.b[k] - 1]} completed in ${P.name}.`, 'good', [S.player]);
       }
     }
     if (P.recruit.length) {
@@ -138,7 +138,7 @@ function dailyBuilds() {
         P.recruit = P.recruit.filter(q => q.days > 0);
         let a = S.armies.find(x => x.owner === own && x.prov === P.id && x.next < 0 && x.battle < 0 && !x.retreat);
         for (const q of done) { const reg = { t: q.t, men: UNITS[q.t].men }; if (a) a.regs.push(reg); else a = createArmy(own, P.id, [reg]); }
-        if (own === S.player) log(done.length > 1 ? `${done.length} new regiments ready in ${P.name}.` : `New ${UNITS[done[0].t].name} ready in ${P.name}.`, 'good', [S.player]);
+        if (isHuman(own)) log(done.length > 1 ? `${done.length} new regiments ready in ${P.name}.` : `New ${UNITS[done[0].t].name} ready in ${P.name}.`, 'good', [S.player]);
       }
     }
   }

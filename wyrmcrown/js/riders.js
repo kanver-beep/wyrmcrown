@@ -190,7 +190,7 @@ function plotCheck(r, c) {
   const d = dragonById(c.dragon); if (!d || d.battle >= 0) return;
   if (!c.plot || S.day - c.plot > 3 * DPY) {
     c.plot = S.day;
-    if (r.id === S.player) plotModal(c);
+    if (isHuman(r.id)) plotModal(c);
     else aiPlot(r, c);
   } else riderRebels(r, c);
 }
@@ -246,7 +246,7 @@ function riderRebels(r, c) {
     c.dragon = -1; c.renegade = d.id; d.renegade = c.id; d.grudge = r.id; d.wild = 'raider'; d.raidTimer = randi(20, 60);
     text = `${charName(c)} renounces ${r.short} and turns renegade. ${d.name} will raid the lands of its old crown.`;
   }
-  if (r.id === S.player) showModal({ title: 'A Dragon-Lord Rebels', art: 'fire', artDragon: d.key, html: `<p>${esc(text)}</p><p class="muted">Stability −1, prestige −15. A fief the rider held rises in revolt.</p>`, opts: [{ label: 'Curse their name', fn: () => {} }] });
+  if (isHuman(r.id)) showModal({ title: 'A Dragon-Lord Rebels', art: 'fire', artDragon: d.key, html: `<p>${esc(text)}</p><p class="muted">Stability −1, prestige −15. A fief the rider held rises in revolt.</p>`, opts: [{ label: 'Curse their name', fn: () => {} }] });
 }
 function plotModal(c) {
   const r = S.realms[S.player], d = dragonById(c.dragon); if (!d) return;

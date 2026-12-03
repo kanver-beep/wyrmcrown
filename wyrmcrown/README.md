@@ -11,6 +11,8 @@ The world is generated deterministically at start-up, which takes about 2 second
 
 **Saving:** there is one save slot of your own (**F5** quick-saves) plus an **autosave** slot, both stored in the browser. The game autosaves every month (every season or year if you prefer, in Settings) and whenever you leave, reload or close the page, so **Continue** on the title screen always picks up where you stopped. Menu → Load lets you pick either slot.
 
+**Observer mode:** on the realm list, **Observe** starts a game in which the AI rules every realm and you only watch; Menu → *Watch as observer* hands your realm to the AI mid-game. The whole map is open (no fog of war) and no dialog asks you anything. You follow one realm at a time: its top bar, panels, outliner and messages. Pick another from the strip at the top of the screen or with *Follow* in Diplomacy; if the realm you follow falls, you move on to the greatest one left. **Take control** puts you on the followed realm's throne at any moment. Observer games save and load like any other.
+
 **Settings** (menu or title screen): interface size (Small to Huge, held back to what the window can show; the map is not affected), autosave frequency, music, and the full list of keys.
 
 ## Controls
@@ -142,6 +144,7 @@ The world is generated deterministically at start-up, which takes about 2 second
 | `prefs.js` | Settings (interface size, autosave), save slots and autosave, keyboard shortcuts |
 | `riders.js` | The law of the wing, riders' loyalty, favours, plots and rebellions, training, dragon wounds and the aftermath of fights between dragons, and the Dragonriders window |
 | `stats.js` | The Statistics window |
+| `observer.js` | Observer mode: following a realm, taking control, the observer strip, and the guard that refuses orders while you watch |
 | `missions.js` | Mission trees (personal trees for the major realms, a generic tree for the smaller ones), their goals, rewards and lasting effects, the Missions window, the story of the age and the Chronicle's *This Age* tab |
 
 Tip: **Tab** / **Shift+Tab** cycles through your armies and dragons.

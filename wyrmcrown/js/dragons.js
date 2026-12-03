@@ -53,7 +53,7 @@ function dragonArrive(d) {
   switch (o.type) {
     case 'scorch':
       if (atWar(d.owner, P.controller)) { d.state = 'scorch'; log(`${d.name} descends on ${P.name} in a storm of fire!`, 'war', [d.owner, P.owner]); }
-      else { d.state = 'idle'; if (d.owner === S.player) log(`${d.name} will not burn ${P.name}: you are not at war with its holder.`, 'warn', [S.player]); }
+      else { d.state = 'idle'; if (isHuman(d.owner)) log(`${d.name} will not burn ${P.name}: you are not at war with its holder.`, 'warn', [S.player]); }
       break;
     case 'siege': d.state = atWar(d.owner, P.controller) ? 'siege' : 'idle'; break;
     case 'hunt': {
@@ -141,7 +141,7 @@ function scorchTick(d, wild) {
     if (d.hp < dragonMaxHp(d) * 0.4) { dragonFlee(d); return; }
   }
   if (!wild && P.owner >= 0) { addDread(d.owner, P.owner, 0.5, p); }
-  if (P.devastation >= 100 && !wild) { d.state = 'idle'; if (d.owner === S.player) log(`${P.name} is ash. ${d.name} circles, waiting.`, 'info', [S.player]); }
+  if (P.devastation >= 100 && !wild) { d.state = 'idle'; if (isHuman(d.owner)) log(`${P.name} is ash. ${d.name} circles, waiting.`, 'info', [S.player]); }
 }
 function endRaid(d) {
   if (d.loosed) {
@@ -215,7 +215,7 @@ function dragonDies(d, killer, how) {
   log(`${who} is ${how}. Only ${left} dragons remain in Aurath.`, 'world', [owner, killer]);
   if (S.realms[killer]) { const k = S.realms[killer]; k.prestige = clamp(k.prestige + (owner === WILD ? 18 : 12), -100, 100); k.gold += 150; k.aether += 40; k.dKills = (k.dKills || 0) + 1; d.killer = killer; }
   if (S.realms[owner]) S.realms[owner].prestige = clamp(S.realms[owner].prestige - 15, -100, 100);
-  if (owner === S.player && typeof showDragonDeath === 'function') showDragonDeath(d, how);
+  if (isHuman(owner) && typeof showDragonDeath === 'function') showDragonDeath(d, how);
   if (d.key === 'morghast' && S.realms[killer]) { S.flags.morghastSlain = killer; S.realms[killer].prestige = 100; }
 }
 function scoreDragonKill(killer, d) {

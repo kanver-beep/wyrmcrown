@@ -98,7 +98,7 @@ function startStep(a) {
   if (!a.retreat && a.path.length) {
     // re-check ZoC for this step (forts may have changed hands)
     const zoc = buildZoc(a.owner);
-    if (zocBlocked(zoc, a.prov, q, a.owner)) { a.path = []; a.next = -1; if (a.owner === S.player) log(`${a.name} is blocked by an enemy fort's zone of control.`, 'warn', [S.player]); return; }
+    if (zocBlocked(zoc, a.prov, q, a.owner)) { a.path = []; a.next = -1; if (isHuman(a.owner)) log(`${a.name} is blocked by an enemy fort's zone of control.`, 'warn', [S.player]); return; }
   }
   a.path.shift();
   a.next = q; a.prog = 0; a.need = edgeDays(e, q, armySpeed(a)) * (a.retreat ? 0.75 : 1);

@@ -530,7 +530,7 @@ function skipMission(r, m) {
 function monthlyMissions() {
   for (const r of S.realms) if (r.alive) grantUnlockClaims(r);
   const me = S.realms[S.player];
-  if (me && me.alive) {
+  if (me && me.alive && !S.observer) {
     const st = misState(me);
     for (const m of treeOf(me).ms) {
       if (st.seen[m.id] || missionStatus(me, m) !== 'ready') continue;
@@ -539,7 +539,7 @@ function monthlyMissions() {
     }
   }
   if (dayToDate(S.day).m % 3 === 0) for (const r of S.realms) {
-    if (!r.alive || r.id === S.player) continue;
+    if (!r.alive || isHuman(r.id)) continue;
     misState(r);
     let stabNeed = 0;
     for (const m of treeOf(r).ms) {
@@ -552,7 +552,7 @@ function monthlyMissions() {
   }
   updateMissionBadge();
 }
-function readyMissions() { const r = S && S.realms[S.player]; if (!r) return 0; return treeOf(r).ms.filter(m => missionStatus(r, m) === 'ready').length; }
+function readyMissions() { const r = S && S.realms[S.player]; if (!r || S.observer) return 0; return treeOf(r).ms.filter(m => missionStatus(r, m) === 'ready').length; }
 function updateMissionBadge() {
   const nb = $('#nb-missions'); if (!nb || !S) return;
   const n = readyMissions(); let b = nb.querySelector('.badge');

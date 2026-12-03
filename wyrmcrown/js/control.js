@@ -107,7 +107,7 @@ function monthlyControl() {
     else u -= 8 + quell;
     P.rebels = clamp(u, 0, 100);
     if (P.rebels >= 100) startRevolt(P);
-    else if (P.owner === S.player && P.rebels >= 70 && !P.warned) { P.warned = true; log(`Unrest in ${P.name} is close to open revolt. Station an army there or enforce your rule.`, 'warn', [S.player]); }
+    else if (isHuman(P.owner) && P.rebels >= 70 && !P.warned) { P.warned = true; log(`Unrest in ${P.name} is close to open revolt. Station an army there or enforce your rule.`, 'warn', [S.player]); }
     if (P.rebels < 50) P.warned = false;
     // a generation under a firm hand makes the conquered your own people
     if (P.home !== P.owner) {

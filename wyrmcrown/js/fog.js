@@ -18,6 +18,8 @@ function friendsOfPlayer() {
 }
 function computeVision() {
   const P = M.P, vis = new Uint8Array(P);
+  // an observer sees the whole world
+  if (S.observer) { vis.fill(1); return { vis, friends: new Set() }; }
   const friends = friendsOfPlayer();
   if (!friends.size) { vis.fill(1); return { vis, friends }; }
   const ring = p => { vis[p] = 1; for (const q of M.provs[p].landNeighbors) vis[q] = 1; };
@@ -71,7 +73,7 @@ function armyVisible(a) { return isFriend(a.owner) || visible(a.prov) || (a.next
 function dragonVisible(d) {
   if (d.state === 'dead') return false;
   if (d.owner !== WILD && isFriend(d.owner)) return true;
-  if (d.owner === WILD && d.wild === 'hidden' && !d.known[S.player]) return false;
+  if (d.owner === WILD && d.wild === 'hidden' && !d.known[S.player] && !S.observer) return false;
   return visibleAt(d.x, d.y);
 }
 

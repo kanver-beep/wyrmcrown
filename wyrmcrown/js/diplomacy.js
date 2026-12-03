@@ -98,7 +98,7 @@ function declareWar(att, def, cbKey) {
   S.wars.push(w);
   A.lastAttack = S.day;
   log(`${A.short} declares war on ${D.short}!`, 'world', [att, def]);
-  if (def === S.player && typeof showModal === 'function') {
+  if (isHuman(def) && typeof showModal === 'function') {
     const cbName = { claim: 'Reconquest of Claims', holy: 'Holy War', contain: 'Containment', none: 'No Casus Belli', coalition: 'Coalition' }[cb] || cb;
     const wings = realmDragons(att).filter(d => d.rider >= 0).map(d => d.name);
     showModal({ title: `${A.short} Declares War!`, art: 'fire', artDragon: wings.length ? realmDragons(att).find(d => d.rider >= 0).key : null,
@@ -108,13 +108,13 @@ function declareWar(att, def, cbKey) {
   // defensive allies
   for (const al of D.allies.slice()) {
     if (al === att || atWar(al, def)) continue;
-    if (al === S.player) { askPlayerToJoin(w, def, 'def'); continue; }
+    if (isHuman(al)) { askPlayerToJoin(w, def, 'def'); continue; }
     if (aiWillJoin(al, def, att, true)) joinWar(w, al, 'def');
     else { breakAlliance(al, def, true); addOpinion(def, al, -60, 'Abandoned us', 0.8); log(`${S.realms[al].short} refuses the call to arms of ${D.short}.`, 'info', [al, def]); }
   }
   for (const al of A.allies.slice()) {
     if (al === def || atWar(al, att) || !S.realms[al].alive) continue;
-    if (al === S.player) { askPlayerToJoin(w, att, 'att'); continue; }
+    if (isHuman(al)) { askPlayerToJoin(w, att, 'att'); continue; }
     if (aiWillJoin(al, att, def, false)) joinWar(w, al, 'att');
   }
   R.polDirty = true;
@@ -220,7 +220,8 @@ function eliminateRealm(rid) {
     else { if (w.aLead === rid) w.aLead = w.att[0]; if (w.dLead === rid) w.dLead = w.def[0]; }
   }
   log(`${r.name} has fallen and passes from the chronicle.`, 'world', [rid]);
-  if (rid === S.player && typeof gameOver === 'function') gameOver(false);
+  if (rid === S.player && S.observer && typeof observerLostRealm === 'function') observerLostRealm(r);
+  else if (rid === S.player && typeof gameOver === 'function') gameOver(false);
 }
 
 /* ------------------------------------------------------------ monthly */
@@ -240,7 +241,7 @@ function monthlyDiplomacy() {
   // coalitions
   for (const X of S.realms) {
     if (!X.alive) continue;
-    const members = S.realms.filter(r => r.alive && r.id !== X.id && (r.dread[X.id] || 0) > 55 && opinion(r.id, X.id) < 0 && !isAlly(r.id, X.id) && !(r.truces[X.id] > S.day) && r.id !== S.player);
+    const members = S.realms.filter(r => r.alive && r.id !== X.id && (r.dread[X.id] || 0) > 55 && opinion(r.id, X.id) < 0 && !isAlly(r.id, X.id) && !(r.truces[X.id] > S.day) && !isHuman(r.id));
     if (members.length < 3 || atWar(members[0].id, X.id)) continue;
     const pow = members.reduce((m, r) => m + realmMilitary(r.id), 0);
     if (pow < realmMilitary(X.id) * 1.15 || !chance(0.25)) continue;

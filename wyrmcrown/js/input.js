@@ -124,7 +124,7 @@ function rightClick(sx, sy) {
   if (UI.screen !== 'game') return;
   const [wx, wy] = s2w(sx, sy); const p = provAt(wx, wy);
   if (UI.targeting) { handleTarget(p); return; }
-  if (!UI.sel || p < 0) return;
+  if (!UI.sel || p < 0 || S.observer) return;
   if (UI.multi) {
     let ok = 0, fail = 0, flew = 0, grounded = 0;
     const waste = M.provs[p].waste;
